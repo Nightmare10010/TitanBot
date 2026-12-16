@@ -296,6 +296,141 @@ class TitanBot extends Client {
         return res.status(500).send('Discord login failed. Please try again.');
     }
 });
+    
+    app.get('/dashboard', async (req, res) => {
+      try {
+        // Read the session cookie
+        const cookies = (req.headers.cookie || '').split(';');
+        const sessionCookie = cookies.find(cookie =>
+          cookie.trim().startsWith('aegis_session=')
+        );
+
+        if (!sessionCookie) {
+          return res.redirect('/auth/discord');
+        }
+
+        const sessionId = sessionCookie.split('=').slice(1).join('=').trim();
+
+        if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
+          return res.redirect('/auth/discord');
+        }
+
+        // Load the saved session
+        if (!this.db || !this.db.isAvailable()) {
+          return res.status(503).send('Dashboard temporarily unavailable.');
+        }
+
+        const session = await this.db.get(`auth:session:${sessionId}`);
+
+        if (!session || !session.token || !session.user) {
+          return res.redirect('/auth/discord');
+        }
+
+        // Decrypt the Discord access token
+        const encryptionKey = crypto.scryptSync(
+          process.env.SESSION_SECRET,
+          'aegis-oauth-v1',
+          32
+        );
+
+        const iv = Buffer.from(session.token.iv, 'hex');
+        const tag = Buffer.from(session.token.tag, 'hex');
+        const encryptedData = Buffer.from(session.token.data, 'hex');
+
+        const decipher = crypto.createDecipheriv('aes-256-gcm', encryptionKey, iv);
+        decipher.setAuthTag(tag);
+
+        const accessToken = Buffer.concat([
+          decipher.update(encryptedData),
+          decipher.final()
+        ]).toString('utf8');
+
+        // Get the user's Discord servers
+        const guildResponse = await axios.get(
+          'https://discord.com/api/users/@me/guilds',
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`
+            }
+          }
+        );
+
+        // Keep only servers the user can manage
+        const manageableGuilds = guildResponse.data.filter(guild => {
+          const permissions = BigInt(guild.permissions);
+          return (permissions & 0x20n) === 0x20n ||
+                 (permissions & 0x8n) === 0x8n;
+        });
+
+        // Escape text before placing it in HTML
+        const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[char]);
+
+        const guildList = manageableGuilds.length
+          ? manageableGuilds.map(guild => `
+              <div class="guild">
+                <span>${escapeHtml(guild.name)}</span>
+                <span class="guild-id">${escapeHtml(guild.id)}</span>
+              </div>
+            `).join('')
+          : '<p>You do not have permission to manage any servers.</p>';
+
+        res.send(`
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Aegis Dashboard</title>
+            <style>
+              body {
+                margin: 0;
+                padding: 40px 20px;
+                background: #080f1e;
+                color: #e8f1ff;
+                font-family: Arial, sans-serif;
+              }
+              main {
+                max-width: 800px;
+                margin: auto;
+              }
+              h1 { color: #429bff; }
+              .guild {
+                background: #111e33;
+                border: 1px solid #203b60;
+                border-radius: 10px;
+                padding: 18px;
+                margin: 12px 0;
+              }
+              .guild-id {
+                display: block;
+                color: #8ca6c8;
+                font-size: 12px;
+                margin-top: 6px;
+              }
+            </style>
+          </head>
+          <body>
+            <main>
+              <h1>Aegis Dashboard</h1>
+              <p>Welcome, ${escapeHtml(session.user.username)}!</p>
+              <h2>Your manageable servers</h2>
+              ${guildList}
+            </main>
+          </body>
+          </html>
+        `);
+      } catch (error) {
+        console.error('Dashboard error:', error.response?.data || error.message);
+        return res.status(500).send('Could not load your dashboard. Please try logging in again.');
+      }
+    });
+
     app.get('/health', (req, res) => {
       const dbStatus = this.db?.getStatus?.() || { isDegraded: 'unknown' };
       const status = {
