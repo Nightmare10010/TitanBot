@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 20
 
-      - run: npm install canvas@^3.2.5
+      - run: npm uninstall canvas && npm install @napi-rs/canvas
 
       - run: |
           git config user.name "github-actions[bot]"
