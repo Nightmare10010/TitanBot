@@ -811,7 +811,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           const {setGuildConfig}=await import('./services/config/guildConfig.js');await setGuildConfig(this,gid,cfg);
         }else return res.status(400).json({error:'Unknown settings section.'});
         return res.json({success:true});
-      }catch(error){console.error('Aegis settings save error:',error.message);return res.status(500).json({error:'Could not save settings.'});}
+      }catch(error){console.error('Aegis settings save error:',error);const message=typeof error?.userMessage==='string'?error.userMessage:(typeof error?.message==='string'?error.message:'Unexpected server error.');return res.status(500).json({error:message.slice(0,240)});}
     });
 
     app.post('/dashboard/server/:guildId/reaction-roles', express.json({limit:'16kb'}), async (req,res)=>{
