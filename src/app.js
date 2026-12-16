@@ -787,6 +787,13 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         }else if(b.section==='greetings'){
           const old=await getWelcomeConfig(this,gid),ok=await saveWelcomeConfig(this,gid,{...old,enabled:b.welcomeEnabled===true,channelId:str(b.welcomeChannel,30)||null,welcomeMessage:str(b.welcomeMessage)||'Welcome {user} to {server}!',welcomePing:b.welcomePing===true,goodbyeEnabled:b.goodbyeEnabled===true,goodbyeChannelId:str(b.goodbyeChannel,30)||null,leaveMessage:str(b.goodbyeMessage)||'{user} has left the server.',goodbyePing:b.goodbyePing===true});
           if(!ok)return res.status(500).json({error:'Could not save greetings.'});
+        }else if(b.section==='roles'){
+          const old=await getWelcomeConfig(this,gid);
+          const selected=Array.isArray(b.roleIds)?[...new Set(b.roleIds.map(x=>str(x,30)).filter(x=>/^\\d{17,20}$/.test(x)))].slice(0,10):[];
+          const guild=this.guilds.cache.get(gid), botTop=guild?.members?.me?.roles?.highest?.position??-1;
+          for(const roleId of selected){const role=guild?.roles?.cache?.get(roleId);if(!role||role.managed||role.position>=botTop||role.permissions.has('Administrator')||role.permissions.has('ManageRoles')||role.permissions.has('ManageGuild'))return res.status(400).json({error:'A selected role is unavailable or too powerful for autorole.'});}
+          const ok=await saveWelcomeConfig(this,gid,{...old,roleIds:b.enabled===true?selected:[],autoRoleDelay:Math.max(0,Math.min(300,Number(b.delay)||0))});
+          if(!ok)return res.status(500).json({error:'Could not save autorole.'});
         }else if(b.section==='moderation'){
           const cfg=await getGuildConfig(this,gid);
           const parseWords=value=>[...new Set(String(value||'').split(/\r?\n/).map(x=>x.trim().toLowerCase()).filter(x=>x&&x.length<=80).slice(0,200))];
@@ -894,13 +901,13 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         res.send(`
           <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
           <title>Aegis — ${escapeHtml(selectedGuild.name)}</title><style>
-          *{box-sizing:border-box}body{margin:0;padding:30px 18px;background:#080f1e;color:#e8f1ff;font-family:Arial,sans-serif}main{max-width:1050px;margin:auto}
-          h1{color:#429bff}a{color:#69b5ff;text-decoration:none}.layout{display:grid;grid-template-columns:210px 1fr;gap:20px;margin-top:24px}
-          nav,.panel{background:#111e33;border:1px solid #203b60;border-radius:14px;padding:18px}.nav{display:block;width:100%;padding:13px;margin:4px 0;border:0;border-radius:8px;background:transparent;color:#c7d8ef;text-align:left;font-weight:bold;cursor:pointer}.nav.active,.nav:hover{background:#17365a;color:white}
+          *{box-sizing:border-box}body{margin:0;padding:34px 22px;background:radial-gradient(ellipse at 12% 0%,#12345b 0%,#080f1e 42%);color:#e8f1ff;font-family:Inter,Arial,sans-serif}main{max-width:1240px;margin:auto}
+          h1{color:#f2f7ff;font-size:32px;letter-spacing:-.7px;margin:16px 0 6px}a{color:#69b5ff;text-decoration:none}.layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:22px;margin-top:28px;align-items:start}
+          nav,.panel{background:rgba(13,27,48,.94);border:1px solid #24466f;border-radius:18px;padding:20px;box-shadow:0 18px 55px rgba(0,0,0,.22)}nav{position:sticky;top:18px}.nav{display:block;width:100%;padding:14px 15px;margin:5px 0;border:1px solid transparent;border-radius:11px;background:transparent;color:#a9bdd8;text-align:left;font-weight:700;cursor:pointer;transition:.18s}.nav.active,.nav:hover{background:linear-gradient(110deg,#123d69,#102b4b);border-color:#2866a5;color:white}
           .section{display:none}.section.active{display:block}.muted{color:#9aacc5;font-size:14px;line-height:1.5}.field{margin:17px 0}.field label{display:block;margin-bottom:8px;font-weight:bold;font-size:14px}
           input[type=text],input[type=number],select,textarea{width:100%;padding:11px;border-radius:8px;border:1px solid #29496f;background:#091629;color:#e8f1ff}textarea{min-height:85px;resize:vertical}
           .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.check{display:flex;gap:9px;align-items:center;margin:15px 0}.check input{accent-color:#2589ee;width:17px;height:17px}
-          .save{background:#176fc5;color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:bold;cursor:pointer}.status{color:#8fc4ff;min-height:18px;font-size:13px}.stat-value{font-size:20px;font-weight:700;background:#091629;border:1px solid #29496f;border-radius:8px;padding:14px}
+          .save{background:linear-gradient(110deg,#1478d4,#299bff);color:white;border:0;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 7px 20px rgba(20,120,212,.2)}.section h2{font-size:23px;margin:4px 0 18px}.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid #2589ee;border-color:#2589ee}.status{color:#8fc4ff;min-height:18px;font-size:13px}.stat-value{font-size:20px;font-weight:700;background:#091629;border:1px solid #29496f;border-radius:8px;padding:14px}
           .upload-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
           .upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
           .upload-card{display:flex!important;align-items:center;gap:13px;min-height:94px;padding:16px;margin:0!important;border:1px dashed #347fd0;border-radius:13px;background:linear-gradient(145deg,#102542,#0b1729);cursor:pointer;transition:.18s ease}
@@ -912,7 +919,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           .profile-save{min-width:170px}.profile-save:disabled{opacity:.65;cursor:wait}
           @media(max-width:680px){.layout{grid-template-columns:1fr}nav{display:grid;grid-template-columns:1fr 1fr}.two,.upload-grid{grid-template-columns:1fr}}
           </style></head><body><main><a href="/dashboard">← All servers</a><h1>${escapeHtml(selectedGuild.name)}</h1><p class="muted">Manage Aegis features for this server.</p>
-          <div class="layout"><nav><button class="nav active" data-tab="overview">Overview</button><button class="nav" data-tab="levels">Levels</button><button class="nav" data-tab="greetings">Greetings</button><button class="nav" data-tab="moderation">Moderation</button></nav>
+          <div class="layout"><nav><button class="nav active" data-tab="overview">Overview</button><button class="nav" data-tab="levels">Levels</button><button class="nav" data-tab="greetings">Greetings</button><button class="nav" data-tab="moderation">Moderation</button><button class="nav" data-tab="roles">Role Management</button></nav>
           <div class="panel">
           <section class="section active" id="overview"><h2>Server overview</h2><div class="two"><div class="field"><label>Server name</label><div class="stat-value">${escapeHtml(botGuild.name)}</div></div><div class="field"><label>Members</label><div class="stat-value">${Number(memberCount).toLocaleString('en-US')}</div></div></div><p class="muted">Choose a category to configure. Your changes apply only to this server.</p>${isServerOwner?`<hr style="border-color:#203b60;margin:24px 0"><h2>Bot profile for this server</h2><p class="muted">Only the owner of this server can edit these details. Changes here affect Aegis only in this server, not anywhere else.</p><form id="profile-form"><div class="field"><label>Bot name in this server</label><input id="botnickname" type="text" maxlength="32" value="${escapeHtml(botMember?.nickname||'')}" placeholder="Use default bot name"></div><div class="upload-grid"><div class="field"><label>Bot profile picture</label><input class="upload-input" id="botavatar" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><label class="upload-card" for="botavatar"><span class="upload-icon">↑</span><span class="upload-copy"><strong>Choose picture</strong><small>PNG, JPG, GIF or WebP · max 7 MB</small></span><img class="upload-preview" id="avatar-preview" alt=""><span class="upload-name" id="avatar-name">No file</span></label></div><div class="field"><label>Bot banner</label><input class="upload-input" id="botbanner" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><label class="upload-card" for="botbanner"><span class="upload-icon">↑</span><span class="upload-copy"><strong>Choose banner</strong><small>PNG, JPG, GIF or WebP · max 7 MB</small></span><img class="upload-preview" id="banner-preview" alt=""><span class="upload-name" id="banner-name">No file</span></label></div></div><p class="muted">These images change the bot's profile only in this server, not the server icon or server banner. Leave a file empty to keep its current image.</p><button class="save profile-save" id="profile-save" type="submit">Save bot profile</button><p class="status" id="profile-status"></p></form>`:`<p class="muted">Bot profile customization is available only to this server’s owner.</p>`}</section>
           <section class="section" id="levels"><h2>Leveling</h2><form data-section="leveling">
@@ -932,7 +939,26 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           <div class="field"><label>Goodbye message</label><textarea id="gmessage">${escapeHtml(welcomeConfig.leaveMessage||'{user} has left the server.')}</textarea></div>
           <label class="check"><input id="gping" type="checkbox" ${welcomeConfig.goodbyePing?'checked':''}> Mention leaving member</label>
           <button class="save">Save greeting settings</button><p class="status"></p></form></section>
-          <section class="section" id="moderation"><h2>Auto Moderation</h2><form data-section="moderation">
+          <section class="section" id="roles"><h2>Role Management</h2>
+          <p class="muted">Configure self-assignable roles and automatic roles for new members.</p>
+          <div class="two">
+            <div class="field"><div class="stat-value">Reaction Roles</div>
+              <p class="muted">Create a panel in a channel, then manage or remove existing panels.</p>
+              <p><strong>Setup:</strong> <code>/reactroles setup</code></p>
+              <p><strong>Dashboard:</strong> <code>/reactroles dashboard</code></p>
+              <p class="muted">Use the in-Discord panel dashboard to manage or delete a panel.</p>
+            </div>
+            <div class="field"><div class="stat-value">Autorole</div>
+              <p class="muted">Choose one or more safe roles to assign when someone joins.</p>
+              <form data-section="roles">
+                <label class="check"><input id="ar-enabled" type="checkbox" ${welcomeConfig.roleIds?.length?'checked':''}> Enable autorole</label>
+                <div class="field"><label>Roles to assign on join</label><select id="autoroles" multiple size="7" style="min-height:150px">${roles.map(x=>'<option value="'+escapeHtml(x.id)+'" '+((welcomeConfig.roleIds||[]).includes(x.id)?'selected':'')+'>'+escapeHtml(x.name)+'</option>').join('')}</select><p class="muted">Hold Ctrl (Windows) to select multiple roles. Aegis cannot assign roles above its highest role.</p></div>
+                <div class="field"><label>Assignment delay (seconds)</label><input id="ar-delay" type="number" min="0" max="300" value="${Number(welcomeConfig.autoRoleDelay)||0}"></div>
+                <button class="save">Save autorole</button><p class="status"></p>
+              </form>
+            </div>
+          </div>
+          </section>\n          <section class="section" id="moderation"><h2>Auto Moderation</h2><form data-section="moderation">
           <label class="check"><input id="am-enabled" type="checkbox" ${guildConfig.autoModeration?.enabled?'checked':''}> Enable message auto moderation</label>
           <p class="muted">Built-in filters and your custom keyword lists work together.</p>
           <div class="field"><label>Scam / nuker words — custom additions</label><textarea id="am-scam" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.scam||[]).join('\n'))}</textarea></div>
@@ -955,7 +981,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
           if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
           else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
-          else data={section,enabled:on('am-enabled'),scam:val('am-scam'),hard:val('am-hard'),medium:val('am-medium'),soft:val('am-soft'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
+          else if(section==='roles')data={section,enabled:on('ar-enabled'),roleIds:Array.from(document.getElementById('autoroles').selectedOptions).map(x=>x.value),delay:val('ar-delay')};\n          else data={section,enabled:on('am-enabled'),scam:val('am-scam'),hard:val('am-hard'),medium:val('am-medium'),soft:val('am-soft'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
           s.textContent='Saving…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Save failed');s.textContent='Saved successfully.';}catch(err){s.textContent=err.message;}}));
           </script></body></html>`);
       } catch (error) {
