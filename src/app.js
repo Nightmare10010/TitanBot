@@ -297,27 +297,25 @@ class TitanBot extends Client {
     }
 });
     
-    app.post('/dashboard/reorder', express.urlencoded({ extended: false }), async (req, res) => {
+    app.post('/dashboard/reorder', express.json({ limit: '16kb' }), async (req, res) => {
       try {
         const cookies = (req.headers.cookie || '').split(';');
         const sessionCookie = cookies.find(cookie =>
           cookie.trim().startsWith('aegis_session=')
         );
-
-        if (!sessionCookie) return res.redirect('/auth/discord');
+        if (!sessionCookie) return res.status(401).json({ error: 'Please log in again.' });
 
         const sessionId = sessionCookie.split('=').slice(1).join('=').trim();
         if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
-          return res.redirect('/auth/discord');
+          return res.status(401).json({ error: 'Invalid session.' });
         }
-
         if (!this.db || !this.db.isAvailable()) {
-          return res.status(503).send('Dashboard temporarily unavailable.');
+          return res.status(503).json({ error: 'Dashboard temporarily unavailable.' });
         }
 
         const session = await this.db.get(`auth:session:${sessionId}`);
         if (!session || !session.token || !session.user) {
-          return res.redirect('/auth/discord');
+          return res.status(401).json({ error: 'Please log in again.' });
         }
 
         const encryptionKey = crypto.scryptSync(
@@ -339,38 +337,33 @@ class TitanBot extends Client {
           'https://discord.com/api/users/@me/guilds',
           { headers: { Authorization: `Bearer ${accessToken}` } }
         );
+        const manageableIds = guildResponse.data
+          .filter(guild => {
+            const permissions = BigInt(guild.permissions);
+            return (permissions & 0x20n) === 0x20n ||
+                   (permissions & 0x8n) === 0x8n;
+          })
+          .map(guild => guild.id);
 
-        const manageableGuilds = guildResponse.data.filter(guild => {
-          const permissions = BigInt(guild.permissions);
-          return (permissions & 0x20n) === 0x20n ||
-                 (permissions & 0x8n) === 0x8n;
-        });
-
-        const orderKey = `dashboard:order:${session.user.id}`;
-        const savedOrder = await this.db.get(orderKey, []);
-        const order = Array.isArray(savedOrder)
-          ? savedOrder.filter(id => manageableGuilds.some(guild => guild.id === id))
-          : [];
-        for (const guild of manageableGuilds) {
-          if (!order.includes(guild.id)) order.push(guild.id);
+        const requestedOrder = req.body?.order;
+        if (!Array.isArray(requestedOrder) ||
+            requestedOrder.length !== manageableIds.length ||
+            new Set(requestedOrder).size !== manageableIds.length ||
+            requestedOrder.some(id => !manageableIds.includes(id))) {
+          return res.status(400).json({ error: 'Invalid server order.' });
         }
 
-        const guildId = req.body.guildId;
-        const direction = req.body.direction;
-        const index = order.indexOf(guildId);
+        const saved = await this.db.set(
+          `dashboard:order:${session.user.id}`,
+          requestedOrder,
+          OAUTH_SESSION_TTL
+        );
+        if (!saved) return res.status(500).json({ error: 'Could not save your order.' });
 
-        if (index !== -1 && (direction === 'up' || direction === 'down')) {
-          const target = direction === 'up' ? index - 1 : index + 1;
-          if (target >= 0 && target < order.length) {
-            [order[index], order[target]] = [order[target], order[index]];
-            await this.db.set(orderKey, order, OAUTH_SESSION_TTL);
-          }
-        }
-
-        return res.redirect('/dashboard');
+        return res.json({ success: true });
       } catch (error) {
         console.error('Dashboard reorder error:', error.response?.data || error.message);
-        return res.status(500).send('Could not reorder your servers.');
+        return res.status(500).json({ error: 'Could not save your server order.' });
       }
     });
 
@@ -469,7 +462,7 @@ const guildList = manageableGuilds.length
 
       const guildIndex = manageableGuilds.findIndex(item => item.id === guild.id);
       return `
-        <div class="guild-card">
+        <div class="guild-card" data-guild-id="${escapeHtml(guild.id)}">
           <a class="guild" href="/dashboard/server/${encodeURIComponent(guild.id)}">
             <div class="guild-icon">
               ${iconUrl
@@ -479,18 +472,7 @@ const guildList = manageableGuilds.length
             </div>
             <span class="guild-name">${escapeHtml(guild.name)}</span>
           </a>
-          <div class="guild-order">
-            <form method="POST" action="/dashboard/reorder">
-              <input type="hidden" name="guildId" value="${escapeHtml(guild.id)}">
-              <input type="hidden" name="direction" value="up">
-              <button type="submit" ${guildIndex === 0 ? 'disabled' : ''} aria-label="Move ${escapeHtml(guild.name)} up">↑</button>
-            </form>
-            <form method="POST" action="/dashboard/reorder">
-              <input type="hidden" name="guildId" value="${escapeHtml(guild.id)}">
-              <input type="hidden" name="direction" value="down">
-              <button type="submit" ${guildIndex === manageableGuilds.length - 1 ? 'disabled' : ''} aria-label="Move ${escapeHtml(guild.name)} down">↓</button>
-            </form>
-          </div>
+          <div class="drag-handle" aria-hidden="true">⠿</div>
         </div>
       `;
     }).join('') + `</div>`
@@ -528,30 +510,47 @@ const guildList = manageableGuilds.length
                 border-radius: 14px;
                 overflow: hidden;
               }
-              .guild-order {
+              .server-heading {
                 display: flex;
-                justify-content: center;
-                gap: 10px;
-                padding: 0 16px 16px;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
               }
-              .guild-order form { margin: 0; }
-              .guild-order button {
-                width: 38px;
-                height: 34px;
-                border: 1px solid #31527a;
-                border-radius: 8px;
-                background: #162944;
-                color: #dcecff;
-                font-size: 18px;
+              .server-heading h2 { margin: 0; }
+              #reorder-toggle {
+                border: 1px solid #347fd0;
+                border-radius: 9px;
+                padding: 10px 18px;
+                background: #1765b5;
+                color: #fff;
+                font-weight: 700;
                 cursor: pointer;
               }
-              .guild-order button:hover:not(:disabled) {
-                border-color: #429bff;
-                background: #203b60;
+              #reorder-toggle:hover { background: #247bd4; }
+              #reorder-toggle[aria-pressed="true"] { background: #203b60; }
+              .reorder-status { min-height: 20px; color: #8fbfff; font-size: 13px; }
+              .guild-card { position: relative; min-width: 0; }
+              .guild-card .guild { height: calc(100% - 38px); }
+              .drag-handle {
+                display: none;
+                color: #8fbfff;
+                font-size: 25px;
+                text-align: center;
+                line-height: 32px;
+                cursor: grab;
+                user-select: none;
+                touch-action: none;
               }
-              .guild-order button:disabled {
-                opacity: .35;
-                cursor: not-allowed;
+              .guild-grid.reordering .guild-card { cursor: grab; }
+              .guild-grid.reordering .guild-card .guild { pointer-events: none; }
+              .guild-grid.reordering .drag-handle { display: block; }
+              .guild-grid.reordering .guild-card.dragging {
+                opacity: .4;
+                border-color: #429bff;
+              }
+              .guild-grid.reordering .guild-card.drag-over {
+                outline: 2px dashed #429bff;
+                outline-offset: 3px;
               }
               .guild {
                 display: flex;
@@ -605,9 +604,93 @@ const guildList = manageableGuilds.length
             <main>
               <h1>Aegis Dashboard</h1>
               <p>Welcome, ${escapeHtml(session.user.username)}!</p>
-              <h2>Your manageable servers</h2>
+              <div class="server-heading">
+                <h2>Your manageable servers</h2>
+                <button id="reorder-toggle" type="button" aria-pressed="false">Reorder</button>
+              </div>
+              <p id="reorder-status" class="reorder-status" aria-live="polite"></p>
               ${guildList}
             </main>
+            <script>
+              (() => {
+                const grid = document.querySelector('.guild-grid');
+                const toggle = document.getElementById('reorder-toggle');
+                const status = document.getElementById('reorder-status');
+                if (!grid || !toggle) return;
+
+                let reorderMode = false;
+                let draggedCard = null;
+
+                const cards = () => Array.from(grid.querySelectorAll('.guild-card'));
+
+                toggle.addEventListener('click', () => {
+                  reorderMode = !reorderMode;
+                  grid.classList.toggle('reordering', reorderMode);
+                  toggle.setAttribute('aria-pressed', String(reorderMode));
+                  toggle.textContent = reorderMode ? 'Done' : 'Reorder';
+                  status.textContent = reorderMode
+                    ? 'Drag a server card to move it. Select Done when finished.'
+                    : 'Your server order is saved.';
+                  cards().forEach(card => {
+                    card.draggable = reorderMode;
+                  });
+                });
+
+                grid.addEventListener('dragstart', event => {
+                  if (!reorderMode) {
+                    event.preventDefault();
+                    return;
+                  }
+                  draggedCard = event.target.closest('.guild-card');
+                  if (!draggedCard) return;
+                  draggedCard.classList.add('dragging');
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', draggedCard.dataset.guildId);
+                });
+
+                grid.addEventListener('dragover', event => {
+                  if (!reorderMode || !draggedCard) return;
+                  event.preventDefault();
+                  const target = event.target.closest('.guild-card');
+                  if (!target || target === draggedCard) return;
+                  const rect = target.getBoundingClientRect();
+                  const insertAfter = event.clientY > rect.top + rect.height / 2;
+                  grid.insertBefore(draggedCard, insertAfter ? target.nextSibling : target);
+                  cards().forEach(card => card.classList.toggle('drag-over', card === target));
+                });
+
+                grid.addEventListener('drop', event => {
+                  if (!reorderMode) return;
+                  event.preventDefault();
+                  cards().forEach(card => card.classList.remove('drag-over'));
+                });
+
+                grid.addEventListener('dragend', async () => {
+                  if (!draggedCard) return;
+                  draggedCard.classList.remove('dragging');
+                  cards().forEach(card => card.classList.remove('drag-over'));
+                  draggedCard = null;
+                  status.textContent = 'Saving order…';
+
+                  try {
+                    const response = await fetch('/dashboard/reorder', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        order: cards().map(card => card.dataset.guildId)
+                      })
+                    });
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                      throw new Error(result.error || 'Could not save your order.');
+                    }
+                    status.textContent = 'Order saved!';
+                  } catch (error) {
+                    status.textContent = error.message + ' Refresh the page to restore the saved order.';
+                  }
+                });
+              })();
+            </script>
           </body>
           </html>
         `);
