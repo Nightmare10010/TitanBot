@@ -1064,6 +1064,25 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
                 <div class="field"><label>Assignment delay (seconds)</label><input id="ar-delay" type="number" min="0" max="300" value="${Number(welcomeConfig.autoRoleDelay)||0}"></div>
                 <button class="save">Save autorole</button><p class="status"></p>
               </form>
+              <div class="rr-example-wrap" style="margin-top:22px">
+                <div class="rr-example-heading">Autorole notification preview <span>LIVE DEMO</span></div>
+                <div class="rr-example-discord" style="min-height:190px">
+                  <div class="rr-example-avatar" id="ar-demo-member-avatar">M</div>
+                  <div class="rr-example-content" style="width:100%">
+                    <div class="rr-example-author" id="ar-demo-member-name">NewMember <small>MEMBER</small> <time>just now</time></div>
+                    <div class="rr-example-description" id="ar-demo-join-line" style="margin:6px 0 14px;color:#aebbd0">NewMember joined the server.</div>
+                    <div class="rr-example-avatar" style="display:inline-flex;background:#1765c1;margin-right:8px">A</div>
+                    <div style="display:inline-block;vertical-align:top;max-width:calc(100% - 54px)">
+                      <div class="rr-example-author">Aegis <small>APP</small> <time>now</time></div>
+                      <div class="rr-example-embed" id="ar-demo-notice" style="margin-top:7px;opacity:0;transform:translateY(7px);transition:opacity .45s ease,transform .45s ease">
+                        <div class="rr-example-title">Role assigned!</div>
+                        <div class="rr-example-description" id="ar-demo-message">You have received the <strong style="color:#60a5fa">@Member</strong> role!</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p class="muted">Preview of the welcome flow: a member joins, Aegis assigns the selected autorole, then shows this notification.</p>
+              </div>
             </div>
           </div>
           </section>\n          <section class="section" id="moderation"><h2>Auto Moderation</h2><form data-section="moderation">
@@ -1103,6 +1122,8 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
               card.classList.add('rr-fading');await wait(750);
             }})();
           })();
+          const arNotice=document.getElementById('ar-demo-notice');
+          if(arNotice){const replayAutorole=async()=>{const line=document.getElementById('ar-demo-join-line'),msg=document.getElementById('ar-demo-message');arNotice.style.opacity='0';arNotice.style.transform='translateY(7px)';line.textContent='NewMember joined the server.';msg.innerHTML='You have received the <strong style="color:#60a5fa">@Member</strong> role!';await wait(900);line.textContent='NewMember joined the server. Aegis assigned the autorole.';arNotice.style.opacity='1';arNotice.style.transform='translateY(0)';};replayAutorole();setInterval(replayAutorole,6500);}
           const rrForm=document.getElementById('rr-setup-form');
           if(rrForm)rrForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('rr-status'),button=rrForm.querySelector('button[type=submit]'),roleIds=Array.from(document.querySelectorAll('#rr-roles input:checked')).map(x=>x.value);if(roleIds.length<1||roleIds.length>5){status.textContent='Choose between 1 and 5 roles.';return;}button.disabled=true;status.textContent='Publishing panel…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/reaction-roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channelId:val('rr-channel'),title:val('rr-title'),description:val('rr-description'),roleIds})});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Could not create panel.');status.innerHTML='Panel published! <a href="'+j.url+'" target="_blank" rel="noopener">Open message</a>';rrForm.reset();}catch(err){status.textContent=err.message;}finally{button.disabled=false;}});
           document.querySelectorAll('form[data-section]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
