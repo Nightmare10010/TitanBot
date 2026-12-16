@@ -194,6 +194,108 @@ class TitanBot extends Client {
         res.status(500).send('Something went wrong while starting login.');
     }
 });
+    app.get('/auth/discord/callback', async (req, res) => {
+    try {
+        const { code, state, error } = req.query;
+
+        if (error) {
+            return res.status(400).send('Discord login was cancelled.');
+        }
+
+        if (!code || !state || typeof code !== 'string' || typeof state !== 'string') {
+            return res.status(400).send('Invalid login request.');
+        }
+
+        if (!this.db || !this.db.isAvailable()) {
+            return res.status(503).send('Login is temporarily unavailable.');
+        }
+
+        const stateKey = `auth:state:${state}`;
+        const savedState = await this.db.get(stateKey);
+
+        if (!savedState || Date.now() - savedState.createdAt > OAUTH_STATE_TTL * 1000) {
+            return res.status(400).send('Login expired. Please try again.');
+        }
+
+        await this.db.delete(stateKey);
+
+        const tokenResponse = await axios.post(
+            'https://discord.com/api/oauth2/token',
+            new URLSearchParams({
+                client_id: process.env.CLIENT_ID,
+                client_secret: process.env.DISCORD_CLIENT_SECRET,
+                grant_type: 'authorization_code',
+                code,
+                redirect_uri: 'https://aegis-production-de418a6f.up.railway.app/auth/discord/callback'
+            }).toString(),
+            {
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                }
+            }
+        );
+
+        const accessToken = tokenResponse.data.access_token;
+
+        const userResponse = await axios.get(
+            'https://discord.com/api/users/@me',
+            {
+                headers: {
+                    Authorization: `Bearer ${accessToken}`
+                }
+            }
+        );
+
+        const sessionId = crypto.randomBytes(32).toString('hex');
+
+        const encryptionKey = crypto.scryptSync(
+            process.env.SESSION_SECRET,
+            'aegis-oauth-v1',
+            32
+        );
+
+        const iv = crypto.randomBytes(12);
+        const cipher = crypto.createCipheriv('aes-256-gcm', encryptionKey, iv);
+
+        const encryptedToken = Buffer.concat([
+            cipher.update(accessToken, 'utf8'),
+            cipher.final()
+        ]);
+
+        const encryptedData = {
+            iv: iv.toString('hex'),
+            tag: cipher.getAuthTag().toString('hex'),
+            data: encryptedToken.toString('hex')
+        };
+
+        const saved = await this.db.set(
+            `auth:session:${sessionId}`,
+            {
+                user: userResponse.data,
+                token: encryptedData,
+                createdAt: Date.now()
+            },
+            OAUTH_SESSION_TTL
+        );
+
+        if (!saved) {
+            return res.status(500).send('Could not save your login session.');
+        }
+
+        res.cookie('aegis_session', sessionId, {
+            httpOnly: true,
+            secure: true,
+            sameSite: 'lax',
+            path: '/',
+            maxAge: OAUTH_SESSION_TTL * 1000
+        });
+
+        return res.redirect('/dashboard');
+    } catch (err) {
+        console.error('Discord callback error:', err.response?.data || err.message);
+        return res.status(500).send('Discord login failed. Please try again.');
+    }
+});
     app.get('/health', (req, res) => {
       const dbStatus = this.db?.getStatus?.() || { isDegraded: 'unknown' };
       const status = {
