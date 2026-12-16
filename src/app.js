@@ -1081,8 +1081,8 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
                   <div class="ar-pc-toast" id="ar-demo-notice"><img class="ar-aegis-toast-avatar" src="${this.user?.displayAvatarURL?.({extension:'png',size:64})||''}" alt=""><div><strong>Aegis <small>APP</small></strong><p>you just got the <b>member</b> role!</p></div></div>
                 </div>
                 <style>
-                  .ar-pc-discord{height:350px;display:grid;grid-template-columns:48px 178px minmax(0,1fr) 145px;position:relative;overflow:hidden;border:1px solid #27364c;border-radius:10px;background:#313338;color:#dbdee1;font:12px/1.4 Arial,sans-serif}
-                  .ar-pc-servers{background:#1e1f22;padding:10px 7px;display:flex;flex-direction:column;gap:9px}.ar-pc-server{width:33px;height:33px;border-radius:50%;background:#343b49;display:grid;place-items:center}.ar-pc-server.active{background:#1765c1;border-radius:11px}
+                  .ar-pc-discord{height:350px;opacity:1;transition:opacity .8s ease;display:grid;grid-template-columns:48px 178px minmax(0,1fr) 145px;position:relative;overflow:hidden;border:1px solid #27364c;border-radius:10px;background:#313338;color:#dbdee1;font:12px/1.4 Arial,sans-serif}
+                  .ar-pc-discord.ar-demo-fade{opacity:0}.ar-pc-servers{background:#1e1f22;padding:10px 7px;display:flex;flex-direction:column;gap:9px}.ar-pc-server{width:33px;height:33px;border-radius:50%;background:#343b49;display:grid;place-items:center}.ar-pc-server.active{background:#1765c1;border-radius:11px}
                   .ar-pc-channels{background:#2b2d31;position:relative;padding:12px 9px}.ar-pc-server-name{font-weight:700;font-size:13px;padding-bottom:18px;border-bottom:1px solid #202126}.ar-pc-server-name span{float:right}.ar-pc-channel-group{font-size:9px;color:#949ba4;margin:18px 0 7px}.ar-pc-channel-group b{float:right}.ar-pc-channel{padding:7px 6px;color:#b5bac1;border-radius:5px}.ar-pc-channel.active{background:#404249;color:white}.ar-pc-user{position:absolute;bottom:0;left:0;right:0;background:#232428;padding:9px;display:flex;align-items:center;gap:8px}.ar-pc-user-avatar{width:27px;height:27px;border-radius:50%;background:#2876bd;display:grid;place-items:center}.ar-pc-user small{display:block;color:#949ba4;font-size:9px}
                   .ar-pc-main{min-width:0;display:flex;flex-direction:column;background:#313338}.ar-pc-header{height:43px;flex-shrink:0;border-bottom:1px solid #25262a;display:flex;align-items:center;padding:0 13px;gap:12px}.ar-pc-header span{color:#949ba4;font-size:10px}.ar-pc-header i{margin-left:auto;font-style:normal}.ar-pc-messages{padding:18px 14px;flex:1;opacity:1!important;transition:none!important}.ar-pc-message{display:flex;gap:10px;margin-bottom:18px;opacity:1}.ar-pc-message:not(.ar-pc-aegis-message){opacity:1!important;transform:none!important;transition:none!important}.ar-pc-avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:white;flex-shrink:0}.ar-avatar-alex{background:#6c55a5}.ar-avatar-new{background:#2379bd}.ar-pc-author{font-weight:700;color:#f2f3f5}.ar-pc-author small{font-weight:400;color:#949ba4;margin-left:8px;font-size:9px}.ar-pc-message p{margin:4px 0;color:#dbdee1}.ar-pc-join{border-top:1px solid #3b3d44;padding-top:9px;margin:3px 0 14px;color:#949ba4;font-size:10px}.ar-pc-composer{margin:0 13px 13px;background:#383a40;border-radius:7px;padding:10px;color:#949ba4}.ar-pc-composer i{float:right;font-style:normal}
                   .ar-pc-members{background:#2b2d31;padding:16px 9px;color:#b5bac1;font-size:10px}.ar-pc-members>b{display:block;color:#949ba4;font-size:9px;margin:5px 0 12px}.ar-pc-members>div{display:flex;align-items:center;gap:7px;margin:10px 0}.ar-pc-dot{width:8px;height:8px;background:#23a559;border-radius:50%}.ar-aegis-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover}
@@ -1137,14 +1137,24 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
             const notice=arDemo.querySelector('#ar-demo-notice');
             if(!typing||!notice)console.error('Autorole preview animation elements are missing.');
             else {
-            const send=async(text)=>{typing.textContent='';for(let n=1;n<=text.length;n++){typing.textContent=text.slice(0,n);await pause(75);}await pause(350);};
+            const send=async(text)=>{typing.textContent='';for(let n=1;n<=text.length;n++){typing.textContent=text.slice(0,n);await pause(85);}await pause(450);};
             const replay=async()=>{
-              typing.textContent='';notice.classList.remove('show');
-              await pause(900);await send('Hey everyone');await pause(500);
+              typing.textContent='';notice.classList.remove('show');arDemo.classList.remove('ar-demo-fade');
+              await pause(900);
+              await send('Hey everyone');
+              await pause(450);
               notice.classList.add('show');
-              await pause(2600);notice.classList.remove('show');await pause(700);
+              await pause(2400);
+              notice.classList.remove('show');
+              await pause(500);
+              arDemo.classList.add('ar-demo-fade');
+              await pause(850);
+              typing.textContent='';
+              notice.classList.remove('show');
+              arDemo.classList.remove('ar-demo-fade');
+              await pause(900);
             };
-            replay();
+            (async()=>{while(true)await replay();})();
             }
           }
           const rrForm=document.getElementById('rr-setup-form');
