@@ -1,4 +1,5 @@
 import axios from 'axios';
+import crypto from 'node:crypto';
 import 'dotenv/config';
 import { Client, Collection, GatewayIntentBits } from 'discord.js';
 import { REST } from '@discordjs/rest';
@@ -19,6 +20,7 @@ import { shutdownMusic } from './services/music/playerHandler.js';
 import pkg from '../package.json' with { type: 'json' };
 import { EXPECTED_SCHEMA_VERSION, EXPECTED_SCHEMA_LABEL } from './config/database/schemaVersion.js';
 
+const oauthSessions = new Map();
 class TitanBot extends Client {
   constructor() {
     super({
@@ -111,10 +113,12 @@ class TitanBot extends Client {
   }
 
   startWebServer() {
+    
     const app = express();
     const configuredPort = Number(this.config.api?.port || process.env.PORT || 3000);
     const maxPortRetryAttempts = Number(process.env.PORT_RETRY_ATTEMPTS || 5);
     const host = process.env.WEB_HOST || '0.0.0.0';
+    const corsOrigin = this.config.api?.cors?.origin || '*';
     const corsOrigin = this.config.api?.cors?.origin || '*';
     
     app.use((req, res, next) => {
