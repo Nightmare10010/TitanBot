@@ -1153,7 +1153,8 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           if(section==='commands')data={section,commandMode:val('command-mode'),prefix:val('command-prefix')};
           else if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
           else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
-          else if(section==='roles')data={section,enabled:on('ar-enabled'),roleIds:Array.from(document.querySelectorAll('#autoroles input:checked')).map(x=>x.value),delay:val('ar-delay')};\n          else data={section,enabled:on('am-enabled'),scam:val('am-scam'),hard:val('am-hard'),medium:val('am-medium'),soft:val('am-soft'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
+          else if(section==='roles')data={section,enabled:on('ar-enabled'),roleIds:Array.from(document.querySelectorAll('#autoroles input:checked')).map(x=>x.value),delay:val('ar-delay')};
+          else data={section,enabled:on('am-enabled'),scam:val('am-scam'),hard:val('am-hard'),medium:val('am-medium'),soft:val('am-soft'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
           s.textContent='Saving…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Save failed');s.textContent='Saved successfully.';}catch(err){s.textContent=err.message;}}));
           </script></body></html>`);
       } catch (error) {
