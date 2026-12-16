@@ -1074,7 +1074,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
                       <div class="ar-pc-message ar-pc-aegis-message" id="ar-demo-aegis-inline"><img class="ar-aegis-toast-avatar" src="${this.user?.displayAvatarURL?.({extension:'png',size:64})||''}" alt=""><div><div class="ar-pc-author">Aegis <small>APP</small></div><p>you just received the <b>members</b> role!</p></div></div>
                       <div class="ar-pc-message"><div class="ar-pc-avatar ar-avatar-alex">J</div><div><div class="ar-pc-author">James</div><p>What are we playing tonight?</p></div></div>
                       <div class="ar-pc-message"><div class="ar-pc-avatar ar-avatar-new">n</div><div><div class="ar-pc-author">NewMember</div><p>we hope you brought some pizza!</p></div></div>
-                      <div class="ar-pc-message"><div class="ar-pc-avatar ar-avatar-new">n</div><div><div class="ar-pc-author">NewMember</div><p>Hey everyone</p></div></div>
+                      <div class="ar-pc-message"><div class="ar-pc-avatar ar-avatar-new">n</div><div><div class="ar-pc-author">NewMember</div><p id="ar-demo-typed" class="ar-pc-typing"></p></div></div>
                     </div>
                     <div class="ar-pc-composer">＋　Message #general <i>🎁　GIF　😊</i></div>
                   </section>
@@ -1134,9 +1134,11 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           const arDemo=document.querySelector('.ar-pc-discord');
           if(arDemo){
             const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-            const typing=document.getElementById('ar-demo-typed');
-            const notice=document.getElementById('ar-demo-notice');
-            const aegisLine=document.getElementById('ar-demo-aegis-inline');
+            const typing=arDemo.querySelector('#ar-demo-typed');
+            const notice=arDemo.querySelector('#ar-demo-notice');
+            const aegisLine=arDemo.querySelector('#ar-demo-aegis-inline');
+            if(!typing||!notice||!aegisLine)console.error('Autorole preview animation elements are missing.');
+            else {
             const send=async(text)=>{typing.textContent='';for(let n=1;n<=text.length;n++){typing.textContent=text.slice(0,n);await pause(75);}await pause(350);};
             const replay=async()=>{
               typing.textContent='';notice.classList.remove('show');aegisLine.classList.remove('show');
@@ -1146,6 +1148,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
               aegisLine.classList.remove('show');await pause(850);
             };
             replay();setInterval(replay,8500);
+            }
           }
           const rrForm=document.getElementById('rr-setup-form');
           if(rrForm)rrForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('rr-status'),button=rrForm.querySelector('button[type=submit]'),roleIds=Array.from(document.querySelectorAll('#rr-roles input:checked')).map(x=>x.value);if(roleIds.length<1||roleIds.length>5){status.textContent='Choose between 1 and 5 roles.';return;}button.disabled=true;status.textContent='Publishing panel…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/reaction-roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channelId:val('rr-channel'),title:val('rr-title'),description:val('rr-description'),roleIds})});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Could not create panel.');status.innerHTML='Panel published! <a href="'+j.url+'" target="_blank" rel="noopener">Open message</a>';rrForm.reset();}catch(err){status.textContent=err.message;}finally{button.disabled=false;}});
