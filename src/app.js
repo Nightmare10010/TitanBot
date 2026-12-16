@@ -372,12 +372,24 @@ class TitanBot extends Client {
         })[char]);
 
 const guildList = manageableGuilds.length
-  ? manageableGuilds.map(guild => `
-      <a class="guild" href="/dashboard/server/${encodeURIComponent(guild.id)}">
-        <span>${escapeHtml(guild.name)}</span>
-        <span class="guild-id">${escapeHtml(guild.id)}</span>
-      </a>
-    `).join('')
+  ? `<div class="guild-grid">` + manageableGuilds.map(guild => {
+      const iconExtension = guild.icon?.startsWith('a_') ? 'gif' : 'png';
+      const iconUrl = guild.icon
+        ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${iconExtension}?size=128`
+        : null;
+
+      return `
+        <a class="guild" href="/dashboard/server/${encodeURIComponent(guild.id)}">
+          <div class="guild-icon">
+            ${iconUrl
+              ? `<img src="${iconUrl}" alt="">`
+              : `<span>${escapeHtml(guild.name.charAt(0).toUpperCase())}</span>`
+            }
+          </div>
+          <span class="guild-name">${escapeHtml(guild.name)}</span>
+        </a>
+      `;
+    }).join('') + `</div>`
   : '<p>You do not have permission to manage any servers.</p>';
 
         res.send(`
@@ -400,18 +412,56 @@ const guildList = manageableGuilds.length
                 margin: auto;
               }
               h1 { color: #429bff; }
+              .guild-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 18px;
+              }
               .guild {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                gap: 12px;
                 background: #111e33;
                 border: 1px solid #203b60;
-                border-radius: 10px;
-                padding: 18px;
-                margin: 12px 0;
+                border-radius: 14px;
+                padding: 24px;
+                margin: 0;
+                color: #e8f1ff;
+                text-decoration: none;
+                transition: border-color .2s, transform .2s, background .2s;
               }
-              .guild-id {
-                display: block;
-                color: #8ca6c8;
-                font-size: 12px;
-                margin-top: 6px;
+              .guild:hover {
+                border-color: #429bff;
+                background: #162944;
+                transform: translateY(-3px);
+              }
+              .guild-icon {
+                width: 76px;
+                height: 76px;
+                border-radius: 22px;
+                overflow: hidden;
+                background: #203b60;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 30px;
+                font-weight: bold;
+                color: #fff;
+              }
+              .guild-icon img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+              }
+              .guild-name {
+                font-weight: 600;
+                overflow-wrap: anywhere;
+              }
+              @media (max-width: 520px) {
+                .guild-grid { grid-template-columns: 1fr; }
               }
             </style>
           </head>
