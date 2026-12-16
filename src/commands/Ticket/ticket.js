@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { getColor } from '../../config/bot.js';
 import { SlashCommandBuilder, PermissionFlagsBits, PermissionsBitField, ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import { createEmbed, successEmbed, infoEmbed, warningEmbed } from '../../utils/embeds.js';
@@ -120,8 +121,23 @@ export default {
 
         if (subcommand === "setup") {
             const existingConfig = await getGuildConfig(client, interaction.guildId);
-            if (existingConfig?.ticketPanelChannelId) {
-                return await replyUserError(interaction, { type: ErrorTypes.UNKNOWN, message: `This server already has a ticket system set up (panel in <#${existingConfig.ticketPanelChannelId}>).\n\nOnly one ticket system is supported per server. Use \`/ticket dashboard\` to edit or update the existing setup, or select **Delete System** from the dashboard to remove it and start fresh.` });
+            const legacyPanel = existingConfig?.ticketPanelChannelId ? [{
+                id: 'legacy',
+                channelId: existingConfig.ticketPanelChannelId,
+                messageId: existingConfig.ticketPanelMessageId || null,
+                categoryId: existingConfig.ticketCategoryId || null,
+                closedCategoryId: existingConfig.ticketClosedCategoryId || null,
+                staffRoleId: existingConfig.ticketStaffRoleId || null,
+                panelMessage: existingConfig.ticketPanelMessage || 'Click the button below to create a support ticket.',
+                buttonLabel: existingConfig.ticketButtonLabel || 'Create Ticket',
+                maxTicketsPerUser: existingConfig.maxTicketsPerUser || 3,
+                dmOnClose: existingConfig.dmOnClose !== false
+            }] : [];
+            const panels = Array.isArray(existingConfig?.ticketPanels) && existingConfig.ticketPanels.length
+                ? existingConfig.ticketPanels
+                : legacyPanel;
+            if (panels.length >= 5) {
+                return await replyUserError(interaction, { type: ErrorTypes.UNKNOWN, message: 'This server has reached the limit of **5 ticket panels**. Remove an existing panel before creating another.' });
             }
 
             const panelChannel =
@@ -144,7 +160,7 @@ description: panelMessage,
 
             const ticketButton = new ActionRowBuilder().addComponents(
                 new ButtonBuilder()
-                    .setCustomId("create_ticket")
+                    .setCustomId("create_ticket:" + panelId)
 .setLabel(buttonLabel)
                     .setStyle(ButtonStyle.Primary)
                     .setEmoji("📩"),
@@ -157,17 +173,34 @@ description: panelMessage,
                 });
 
                 if (client.db && interaction.guildId) {
-                    const currentConfig = existingConfig;
-                    currentConfig.ticketCategoryId = categoryChannel ? categoryChannel.id : null;
-                    currentConfig.ticketClosedCategoryId = closedCategoryChannel ? closedCategoryChannel.id : null;
-                    currentConfig.ticketStaffRoleId = staffRole ? staffRole.id : null;
-                    currentConfig.ticketPanelChannelId = panelChannel.id;
-                    currentConfig.ticketPanelMessageId = sentPanel?.id || null;
-                    currentConfig.ticketPanelMessage = panelMessage;
-                    currentConfig.ticketButtonLabel = buttonLabel;
-                    currentConfig.maxTicketsPerUser = maxTicketsPerUser;
-                    currentConfig.dmOnClose = dmOnClose;
-
+                    const currentConfig = existingConfig || {};
+                    const existingPanels = Array.isArray(currentConfig.ticketPanels) && currentConfig.ticketPanels.length
+                        ? currentConfig.ticketPanels
+                        : legacyPanel;
+                    currentConfig.ticketPanels = [...existingPanels, {
+                        id: panelId,
+                        channelId: panelChannel.id,
+                        messageId: sentPanel?.id || null,
+                        categoryId: categoryChannel ? categoryChannel.id : null,
+                        closedCategoryId: closedCategoryChannel ? closedCategoryChannel.id : null,
+                        staffRoleId: staffRole ? staffRole.id : null,
+                        panelMessage,
+                        buttonLabel,
+                        maxTicketsPerUser,
+                        dmOnClose
+                    }];
+                    // Keep the original fields populated for compatibility with older dashboard features.
+                    if (!currentConfig.ticketPanelChannelId) {
+                        currentConfig.ticketCategoryId = categoryChannel ? categoryChannel.id : null;
+                        currentConfig.ticketClosedCategoryId = closedCategoryChannel ? closedCategoryChannel.id : null;
+                        currentConfig.ticketStaffRoleId = staffRole ? staffRole.id : null;
+                        currentConfig.ticketPanelChannelId = panelChannel.id;
+                        currentConfig.ticketPanelMessageId = sentPanel?.id || null;
+                        currentConfig.ticketPanelMessage = panelMessage;
+                        currentConfig.ticketButtonLabel = buttonLabel;
+                        currentConfig.maxTicketsPerUser = maxTicketsPerUser;
+                        currentConfig.dmOnClose = dmOnClose;
+                    }
                     await setGuildConfig(client, interaction.guildId, currentConfig);
                     logger.info('Ticket configuration saved', {
                         guildId: interaction.guildId,
