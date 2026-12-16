@@ -9,6 +9,7 @@ import {
     ChannelSelectMenuBuilder,
     RoleSelectMenuBuilder,
     LabelBuilder,
+    FileUploadBuilder,
     ButtonBuilder,
     ButtonStyle,
     ChannelType,
@@ -23,6 +24,10 @@ import { TitanBotError, ErrorTypes, replyUserError } from '../../../utils/errorH
 import { getLevelingConfig, saveLevelingConfig } from '../../../services/leveling/leveling.js';
 import { botHasPermission } from '../../../utils/permissionGuard.js';
 import { startDashboardSession } from '../../../utils/dashboardSession.js';
+import { getLevelUpImageKey } from '../../../utils/database/keys.js';
+
+const LEVEL_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+const LEVEL_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
 function buildDashboardEmbed(cfg, guild) {
     const channel = cfg.levelUpChannel ? `<#${cfg.levelUpChannel}>` : '`Not set`';
@@ -55,6 +60,7 @@ function buildDashboardEmbed(cfg, guild) {
             { name: 'XP Cooldown', value: `\`${cooldown}s\``, inline: true },
             { name: '\u200B', value: '\u200B', inline: true },
             { name: 'Level-up Message', value: msgPreview, inline: false },
+            { name: 'Level-up Image', value: cfg.levelUpImageName ? '`Set`' : '`Not set`', inline: false },
             { name: 'Role Rewards', value: rewardsValue, inline: false },
             { name: 'Ignored Channels', value: ignoredChValue, inline: true },
             { name: 'Ignored Roles', value: ignoredRoValue, inline: true },
@@ -108,6 +114,16 @@ function buildSelectMenu(guildId) {
                 .setDescription('Toggle roles that will not receive XP')
                 .setValue('ignore_roles')
                 .setEmoji('\ud83d\udeab'),
+            new StringSelectMenuOptionBuilder()
+                .setLabel('Level-up Image')
+                .setDescription('Upload an image to post with level-up announcements')
+                .setValue('level_image')
+                .setEmoji('🖼️'),
+            new StringSelectMenuOptionBuilder()
+                .setLabel('Clear Level-up Image')
+                .setDescription('Stop posting an image with level-up announcements')
+                .setValue('level_image_clear')
+                .setEmoji('🧹'),
         );
 }
 
@@ -193,6 +209,12 @@ export default {
                             break;
                         case 'ignore_roles':
                             await handleIgnoreRoles(selectInteraction, interaction, cfg, guildId, client);
+                            break;
+                        case 'level_image':
+                            await handleLevelImage(selectInteraction, interaction, cfg, guildId, client);
+                            break;
+                        case 'level_image_clear':
+                            await handleLevelImageClear(selectInteraction, interaction, cfg, guildId, client);
                             break;
                     }
                 },
@@ -299,6 +321,122 @@ async function handleRoleRewardAdd(selectInteraction, rootInteraction, cfg, guil
     await submitted.reply({
         embeds: [successEmbed('Role Reward Added', `<@&${roleId}> will now be awarded at level **${level}**.`)],
         flags: MessageFlags.Ephemeral,
+    });
+
+    await refreshDashboard(rootInteraction, cfg, guildId);
+}
+
+async function handleLevelImage(selectInteraction, rootInteraction, cfg, guildId, client) {
+    const customId = `level_cfg_image_modal_${guildId}`;
+
+    const modal = new ModalBuilder()
+        .setCustomId(customId)
+        .setTitle('🖼️ Level-up Image');
+
+    const fileUpload = new FileUploadBuilder()
+        .setCustomId('levelup_image')
+        .setMinValues(1)
+        .setMaxValues(1)
+        .setRequired(true);
+
+    const fileLabel = new LabelBuilder()
+        .setLabel('Upload an image')
+        .setDescription('PNG, JPEG, GIF or WebP, up to 2 MB. Posted unmodified with level-up announcements.')
+        .setFileUploadComponent(fileUpload);
+
+    modal.addLabelComponents(fileLabel);
+
+    await selectInteraction.showModal(modal);
+
+    const submitted = await selectInteraction
+        .awaitModalSubmit({
+            filter: i => i.customId === customId && i.user.id === selectInteraction.user.id,
+            time: 300_000,
+        })
+        .catch(() => null);
+
+    if (!submitted) return;
+
+    const attachment = submitted.fields.getUploadedFiles('levelup_image')?.first();
+
+    if (!attachment) {
+        await replyUserError(submitted, { type: ErrorTypes.VALIDATION, message: 'No file was uploaded. Please try again and attach an image.' });
+        return;
+    }
+
+    const contentType = String(attachment.contentType ?? '').split(';')[0].trim().toLowerCase();
+
+    if (!LEVEL_IMAGE_TYPES.has(contentType)) {
+        await replyUserError(submitted, { type: ErrorTypes.VALIDATION, message: 'The file must be an image in **PNG**, **JPEG**, **GIF** or **WebP** format.' });
+        return;
+    }
+
+    if (attachment.size > LEVEL_IMAGE_MAX_BYTES) {
+        await replyUserError(submitted, {
+            type: ErrorTypes.VALIDATION,
+            message: `The image is too large (${(attachment.size / 1024 / 1024).toFixed(2)} MB). The maximum size is **2 MB**.`,
+        });
+        return;
+    }
+
+    await submitted.deferReply({ flags: MessageFlags.Ephemeral });
+
+    let buffer;
+    try {
+        const response = await fetch(attachment.url);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        buffer = Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+        logger.warn(`Failed to download level-up image for guild ${guildId}: ${error.message}`);
+        await replyUserError(submitted, { type: ErrorTypes.NETWORK, message: 'I could not download the uploaded image. Please try again.' });
+        return;
+    }
+
+    if (buffer.length === 0 || buffer.length > LEVEL_IMAGE_MAX_BYTES) {
+        await replyUserError(submitted, { type: ErrorTypes.VALIDATION, message: 'The image must be between 1 byte and **2 MB** in size.' });
+        return;
+    }
+
+    const name = attachment.name || `levelup.${contentType.split('/')[1].replace('jpeg', 'jpg')}`;
+
+    const stored = await client.db.set(getLevelUpImageKey(guildId), {
+        name,
+        contentType,
+        data: buffer.toString('base64'),
+    });
+
+    if (stored === false) {
+        await replyUserError(submitted, { type: ErrorTypes.DATABASE, message: 'I could not save the image. Please try again later.' });
+        return;
+    }
+
+    cfg.levelUpImageName = name;
+    await saveLevelingConfig(client, guildId, cfg);
+
+    await submitted.editReply({
+        embeds: [successEmbed('✅ Level-up Image Updated', `**${name}** will now be posted with level-up announcements.`)],
+    });
+
+    await refreshDashboard(rootInteraction, cfg, guildId);
+}
+
+async function handleLevelImageClear(selectInteraction, rootInteraction, cfg, guildId, client) {
+    await selectInteraction.deferReply({ flags: MessageFlags.Ephemeral });
+
+    if (!cfg.levelUpImageName) {
+        await replyUserError(selectInteraction, { type: ErrorTypes.USER_INPUT, message: 'There is no level-up image to clear.' });
+        return;
+    }
+
+    await client.db.delete(getLevelUpImageKey(guildId));
+
+    delete cfg.levelUpImageName;
+    await saveLevelingConfig(client, guildId, cfg);
+
+    await selectInteraction.editReply({
+        embeds: [successEmbed('✅ Level-up Image Cleared', 'Level-up announcements will no longer include an image.')],
     });
 
     await refreshDashboard(rootInteraction, cfg, guildId);

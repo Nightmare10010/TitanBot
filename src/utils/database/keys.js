@@ -52,6 +52,10 @@ export function getLevelingKey(guildId) {
     return `guild:${guildId}:leveling:config`;
 }
 
+export function getLevelUpImageKey(guildId) {
+    return `guild:${guildId}:leveling:levelup_image`;
+}
+
 export function getUserLevelKey(guildId, userId) {
     return `guild:${guildId}:leveling:users:${userId}`;
 }
