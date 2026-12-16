@@ -788,7 +788,10 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           const old=await getWelcomeConfig(this,gid),ok=await saveWelcomeConfig(this,gid,{...old,enabled:b.welcomeEnabled===true,channelId:str(b.welcomeChannel,30)||null,welcomeMessage:str(b.welcomeMessage)||'Welcome {user} to {server}!',welcomePing:b.welcomePing===true,goodbyeEnabled:b.goodbyeEnabled===true,goodbyeChannelId:str(b.goodbyeChannel,30)||null,leaveMessage:str(b.goodbyeMessage)||'{user} has left the server.',goodbyePing:b.goodbyePing===true});
           if(!ok)return res.status(500).json({error:'Could not save greetings.'});
         }else if(b.section==='moderation'){
-          const cfg=await getGuildConfig(this,gid);cfg.modRole=str(b.modRole,30)||null;cfg.adminRole=str(b.adminRole,30)||null;cfg.logChannelId=str(b.logChannel,30)||null;
+          const cfg=await getGuildConfig(this,gid);
+          const parseWords=value=>[...new Set(String(value||'').split(/\r?\n/).map(x=>x.trim().toLowerCase()).filter(x=>x&&x.length<=80).slice(0,200))];
+          cfg.autoModeration={enabled:b.enabled===true,spamPing:b.spamPing===true,spamText:b.spamText===true,customKeywords:{scam:parseWords(b.scam),hard:parseWords(b.hard),medium:parseWords(b.medium),soft:parseWords(b.soft)}};
+          cfg.logChannelId=str(b.logChannel,30)||null;
           const {setGuildConfig}=await import('./services/config/guildConfig.js');await setGuildConfig(this,gid,cfg);
         }else return res.status(400).json({error:'Unknown settings section.'});
         return res.json({success:true});
@@ -929,11 +932,17 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           <div class="field"><label>Goodbye message</label><textarea id="gmessage">${escapeHtml(welcomeConfig.leaveMessage||'{user} has left the server.')}</textarea></div>
           <label class="check"><input id="gping" type="checkbox" ${welcomeConfig.goodbyePing?'checked':''}> Mention leaving member</label>
           <button class="save">Save greeting settings</button><p class="status"></p></form></section>
-          <section class="section" id="moderation"><h2>Moderation</h2><form data-section="moderation">
-          <div class="field"><label>Moderator role</label><select id="modrole">${opts(roles,guildConfig.modRole,'No role')}</select></div>
-          <div class="field"><label>Administrator role</label><select id="adminrole">${opts(roles,guildConfig.adminRole,'No role')}</select></div>
+          <section class="section" id="moderation"><h2>Auto Moderation</h2><form data-section="moderation">
+          <label class="check"><input id="am-enabled" type="checkbox" ${guildConfig.autoModeration?.enabled?'checked':''}> Enable message auto moderation</label>
+          <p class="muted">Built-in filters and your custom keyword lists work together.</p>
+          <div class="field"><label>Scam / nuker words — custom additions</label><textarea id="am-scam" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.scam||[]).join('\n'))}</textarea></div>
+          <div class="field"><label>Hard keywords — custom additions</label><textarea id="am-hard" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.hard||[]).join('\n'))}</textarea></div>
+          <div class="field"><label>Medium keywords — custom additions</label><textarea id="am-medium" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.medium||[]).join('\n'))}</textarea></div>
+          <div class="field"><label>Soft keywords — custom additions</label><textarea id="am-soft" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.soft||[]).join('\n'))}</textarea></div>
+          <h3>Spam protection</h3><label class="check"><input id="am-pings" type="checkbox" ${guildConfig.autoModeration?.spamPing!==false?'checked':''}> Block spam pings</label>
+          <label class="check"><input id="am-text" type="checkbox" ${guildConfig.autoModeration?.spamText!==false?'checked':''}> Block repeated spam text</label>
           <div class="field"><label>Moderation log channel</label><select id="logchannel">${opts(channels,guildConfig.logChannelId,'No channel')}</select></div>
-          <button class="save">Save moderation settings</button><p class="status"></p></form></section>
+          <button class="save">Save auto moderation</button><p class="status"></p></form></section>
           </div></div></main><script>
           const gid=${JSON.stringify(guildId)}, val=id=>document.getElementById(id).value, on=id=>document.getElementById(id).checked;
           document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));}));
@@ -946,7 +955,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
           if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
           else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
-          else data={section,modRole:val('modrole'),adminRole:val('adminrole'),logChannel:val('logchannel')};
+          else data={section,enabled:on('am-enabled'),scam:val('am-scam'),hard:val('am-hard'),medium:val('am-medium'),soft:val('am-soft'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
           s.textContent='Saving…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Save failed');s.textContent='Saved successfully.';}catch(err){s.textContent=err.message;}}));
           </script></body></html>`);
       } catch (error) {
