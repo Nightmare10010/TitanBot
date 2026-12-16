@@ -1066,21 +1066,30 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
               </form>
               <div class="rr-example-wrap" style="margin-top:22px">
                 <div class="rr-example-heading">Autorole notification preview <span>LIVE DEMO</span></div>
-                <div class="rr-example-discord" style="min-height:190px">
-                  <div class="rr-example-avatar" id="ar-demo-member-avatar">M</div>
-                  <div class="rr-example-content" style="width:100%">
-                    <div class="rr-example-author" id="ar-demo-member-name">NewMember <small>MEMBER</small> <time>just now</time></div>
-                    <div class="rr-example-description" id="ar-demo-join-line" style="margin:6px 0 14px;color:#aebbd0">NewMember joined the server.</div>
-                    <div class="rr-example-avatar" style="display:inline-flex;background:#1765c1;margin-right:8px">A</div>
-                    <div style="display:inline-block;vertical-align:top;max-width:calc(100% - 54px)">
-                      <div class="rr-example-author">Aegis <small>APP</small> <time>now</time></div>
-                      <div class="rr-example-embed" id="ar-demo-notice" style="margin-top:7px;opacity:0;transform:translateY(7px);transition:opacity .45s ease,transform .45s ease">
-                        <div class="rr-example-title">Role assigned!</div>
-                        <div class="rr-example-description" id="ar-demo-message">You have received the <strong style="color:#60a5fa">@Member</strong> role!</div>
-                      </div>
-                    </div>
+                <div class="rr-example-discord ar-chat-demo" style="min-height:250px;position:relative;overflow:hidden;padding-top:54px">
+                  <div class="ar-chat-topbar"><span>#</span> general <small>SERVER CHAT</small></div>
+                  <div class="ar-chat-history">
+                    <div class="rr-example-author">Alex <small>MEMBER</small> <time>2:14 PM</time></div>
+                    <div class="rr-example-description">Anyone playing tonight?</div>
+                    <div class="ar-join-system" id="ar-demo-join-line">NewMember joined the server.</div>
+                    <div class="rr-example-author" style="margin-top:13px">NewMember <small>MEMBER</small> <time>just now</time></div>
+                    <div class="rr-example-description">Hey everyone!</div>
+                  </div>
+                  <div class="ar-role-toast" id="ar-demo-notice">
+                    <div class="ar-toast-icon">A</div>
+                    <div><strong>Aegis</strong> <small>APP NOTIFICATION</small><div id="ar-demo-message">You got the <b>@Member</b> role!</div></div>
                   </div>
                 </div>
+                <style>
+                  .ar-chat-demo{background:#111827;border:1px solid #26364d;border-radius:12px}
+                  .ar-chat-topbar{position:absolute;top:0;left:0;right:0;height:42px;padding:0 14px;display:flex;align-items:center;gap:8px;background:#172338;border-bottom:1px solid #293b55;font-weight:700}
+                  .ar-chat-topbar>span{font-size:22px;color:#8fa2bd}.ar-chat-topbar small{margin-left:auto;color:#7890ae;font-size:9px;letter-spacing:1px}
+                  .ar-chat-history{padding:8px 13px;color:#dce7f7}.ar-chat-history .rr-example-description{margin:5px 0;color:#c0ccdc}
+                  .ar-join-system{margin:15px 0 10px;padding:7px 9px;border-radius:6px;background:#1b2d43;color:#91b9e8;font-size:12px}
+                  .ar-role-toast{position:absolute;z-index:3;top:8px;left:12px;right:12px;display:flex;align-items:center;gap:10px;padding:11px 13px;background:#203b5c;border:1px solid #438fe0;border-radius:10px;box-shadow:0 8px 24px #0008;color:#f2f7ff;transform:translateY(-150%);opacity:0;transition:transform .65s cubic-bezier(.2,.85,.25,1),opacity .3s ease}
+                  .ar-role-toast.show{transform:translateY(0);opacity:1}.ar-toast-icon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#1765c1;font-weight:800}
+                  .ar-role-toast strong{font-size:12px}.ar-role-toast small{margin-left:6px;color:#9fcaff;font-size:9px;letter-spacing:.7px}.ar-role-toast #ar-demo-message{margin-top:4px;font-size:13px}.ar-role-toast b{color:#75b8ff}
+                </style>
                 <p class="muted">Preview of the welcome flow: a member joins, Aegis assigns the selected autorole, then shows this notification.</p>
               </div>
             </div>
@@ -1123,7 +1132,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
             }})();
           })();
           const arNotice=document.getElementById('ar-demo-notice');
-          if(arNotice){const replayAutorole=async()=>{const line=document.getElementById('ar-demo-join-line'),msg=document.getElementById('ar-demo-message');arNotice.style.opacity='0';arNotice.style.transform='translateY(7px)';line.textContent='NewMember joined the server.';msg.innerHTML='You have received the <strong style="color:#60a5fa">@Member</strong> role!';await wait(900);line.textContent='NewMember joined the server. Aegis assigned the autorole.';arNotice.style.opacity='1';arNotice.style.transform='translateY(0)';};replayAutorole();setInterval(replayAutorole,6500);}
+          if(arNotice){const replayAutorole=async()=>{const line=document.getElementById('ar-demo-join-line');arNotice.classList.remove('show');line.textContent='NewMember joined the server.';await wait(1500);arNotice.classList.add('show');await wait(4200);arNotice.classList.remove('show');};replayAutorole();setInterval(replayAutorole,7000);}
           const rrForm=document.getElementById('rr-setup-form');
           if(rrForm)rrForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('rr-status'),button=rrForm.querySelector('button[type=submit]'),roleIds=Array.from(document.querySelectorAll('#rr-roles input:checked')).map(x=>x.value);if(roleIds.length<1||roleIds.length>5){status.textContent='Choose between 1 and 5 roles.';return;}button.disabled=true;status.textContent='Publishing panel…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/reaction-roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channelId:val('rr-channel'),title:val('rr-title'),description:val('rr-description'),roleIds})});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Could not create panel.');status.innerHTML='Panel published! <a href="'+j.url+'" target="_blank" rel="noopener">Open message</a>';rrForm.reset();}catch(err){status.textContent=err.message;}finally{button.disabled=false;}});
           document.querySelectorAll('form[data-section]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
