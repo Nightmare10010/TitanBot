@@ -734,7 +734,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         const session=await this.db.get(`auth:session:${sid}`);
         if(!session?.token||!session?.user)return res.status(401).json({error:'Please log in again.'});
         const key=crypto.scryptSync(process.env.SESSION_SECRET,'aegis-oauth-v1',32);
-        const decipher=crypto.createDecipheriv('aes-256-gcm',Buffer.from(session.token.iv,'hex'),Buffer.from(session.token.tag,'hex'));
+        const decipher=crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(session.token.iv,'hex'));
         decipher.setAuthTag(Buffer.from(session.token.tag,'hex'));
         const userToken=Buffer.concat([decipher.update(Buffer.from(session.token.data,'hex')),decipher.final()]).toString('utf8');
         const guilds=await axios.get('https://discord.com/api/users/@me/guilds',{headers:{Authorization:`Bearer ${userToken}`}});
@@ -775,7 +775,8 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         const session=await this.db.get(`auth:session:${sid}`);
         if(!session?.token||!session?.user)return res.status(401).json({error:'Please log in again.'});
         const key=crypto.scryptSync(process.env.SESSION_SECRET,'aegis-oauth-v1',32);
-        const d=crypto.createDecipheriv('aes-256-gcm',Buffer.from(session.token.iv,'hex'),Buffer.from(session.token.tag,'hex'));
+        const d=crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(session.token.iv,'hex'));
+        d.setAuthTag(Buffer.from(session.token.tag,'hex'));
         const token=Buffer.concat([d.update(Buffer.from(session.token.data,'hex')),d.final()]).toString('utf8');
         const list=await axios.get('https://discord.com/api/users/@me/guilds',{headers:{Authorization:`Bearer ${token}`}});
         const permitted=list.data.some(g=>{if(g.id!==gid)return false;const p=BigInt(g.permissions);return (p&0x20n)===0x20n||(p&0x8n)===0x8n;});
