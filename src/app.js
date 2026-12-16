@@ -371,14 +371,14 @@ class TitanBot extends Client {
           "'": '&#39;'
         })[char]);
 
-        const guildList = manageableGuilds.length
-          ? manageableGuilds.map(guild => `
-              <div class="guild">
-                <span>${escapeHtml(guild.name)}</span>
-                <span class="guild-id">${escapeHtml(guild.id)}</span>
-              </div>
-            `).join('')
-          : '<p>You do not have permission to manage any servers.</p>';
+const guildList = manageableGuilds.length
+  ? manageableGuilds.map(guild => `
+      <a class="guild" href="/dashboard/server/${encodeURIComponent(guild.id)}">
+        <span>${escapeHtml(guild.name)}</span>
+        <span class="guild-id">${escapeHtml(guild.id)}</span>
+      </a>
+    `).join('')
+  : '<p>You do not have permission to manage any servers.</p>';
 
         res.send(`
           <!DOCTYPE html>
