@@ -749,7 +749,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           if(body[field]!==undefined){
             const value=body[field];
             if(value===null||value===''){update[field]=null;continue;}
-            if(typeof value!=='string'||value.length>10_500_000||!/^data:image\\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(value))return res.status(400).json({error:`Choose a valid PNG, JPG, GIF, or WebP ${field} image under 7 MB.`});
+            if(typeof value!=='string'||value.length>10_500_000||!/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(value))return res.status(400).json({error:`Choose a valid PNG, JPG, GIF, or WebP ${field} image under 7 MB.`});
             update[field]=value;
           }
         }
