@@ -16,8 +16,6 @@
     "backup:drill": "node scripts/restore-drill.js"
   },
   "dependencies": {
-    "express-session": "^1.18.2",
-"connect-pg-simple": "^10.0.0",
     "@discordjs/rest": "^2.6.1",
     "@napi-rs/canvas": "^1.2.1",
     "axios": "^1.15.2",
