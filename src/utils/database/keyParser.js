@@ -30,6 +30,7 @@ const TEMP_BACKED_TYPES = new Set([
     'giveaway_entry',
     'giveaway_lock',
     'ticket_counter',
+    'levelup_image',
 ]);
 
 export function isTempBackedType(type) {
@@ -78,6 +79,9 @@ export function parseKey(key) {
             }
             if (parts[3] === 'users' && parts[4]) {
                 return { type: 'user_level', guildId, userId: parts[4], fullKey };
+            }
+            if (parts[3] === 'levelup_image') {
+                return { type: 'levelup_image', guildId, fullKey };
             }
             return { type: 'leveling_data', guildId, fullKey };
         }

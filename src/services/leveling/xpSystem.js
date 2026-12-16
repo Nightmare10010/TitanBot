@@ -1,6 +1,8 @@
 // xpSystem.js
 
+import { AttachmentBuilder } from 'discord.js';
 import { logger } from '../../utils/logger.js';
+import { getLevelUpImageKey } from '../../utils/database/keys.js';
 import { getLevelingConfig, getXpForLevel, getUserLevelData, saveUserLevelData } from './leveling.js';
 import { logEvent, EVENT_TYPES } from '../loggingService.js';
 import { formatLogLine } from '../../utils/logging/logEmbeds.js';
@@ -49,7 +51,7 @@ export const addXp = wrapServiceBoundary(async function addXp(client, guild, mem
 
     if (didLevelUp) {
       if (config.announceLevelUp) {
-        await sendLevelUpAnnouncement(guild, member, levelData, config);
+        await sendLevelUpAnnouncement(client, guild, member, levelData, config);
       }
 
       try {
@@ -109,7 +111,21 @@ async function awardRoleReward(guild, member, roleId, level) {
   }
 }
 
-async function sendLevelUpAnnouncement(guild, member, levelData, config) {
+async function loadLevelUpImage(client, guildId) {
+  try {
+    const stored = await client.db.get(getLevelUpImageKey(guildId));
+    if (!stored || typeof stored.data !== 'string' || !stored.data || !stored.name) {
+      logger.warn(`Level-up image flag is set for guild ${guildId} but no image data was found`);
+      return null;
+    }
+    return new AttachmentBuilder(Buffer.from(stored.data, 'base64'), { name: stored.name });
+  } catch (error) {
+    logger.warn(`Failed to load level-up image for guild ${guildId}: ${error.message}`);
+    return null;
+  }
+}
+
+async function sendLevelUpAnnouncement(client, guild, member, levelData, config) {
   try {
     const levelUpChannel = config.levelUpChannel
       ? guild.channels.cache.get(config.levelUpChannel)
@@ -131,7 +147,20 @@ async function sendLevelUpAnnouncement(guild, member, levelData, config) {
       .replace(/{xp}/g, levelData.xp)
       .replace(/{xpNeeded}/g, getXpForLevel(levelData.level + 1));
 
-    await levelUpChannel.send(message).catch(error => {
+    let payload = message;
+
+    if (config.levelUpImageName) {
+      if (!permissions.has('AttachFiles')) {
+        logger.warn(`Missing AttachFiles permission to send level-up image in ${levelUpChannel.id}; sending text only`);
+      } else {
+        const attachment = await loadLevelUpImage(client, guild.id);
+        if (attachment) {
+          payload = { content: message, files: [attachment] };
+        }
+      }
+    }
+
+    await levelUpChannel.send(payload).catch(error => {
       logger.error(`Failed to send level up message in channel ${levelUpChannel.id}:`, error);
     });
   } catch (error) {
