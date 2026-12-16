@@ -7,7 +7,7 @@ import express from 'express';
 import cron from 'node-cron';
 
 import config from './config/application.js';
-import { initializeDatabase } from './utils/database.js';
+import { initializeDatabase, getWelcomeConfig, saveWelcomeConfig } from './utils/database.js';
 import { getGuildConfig } from './services/config/guildConfig.js';
 import { getServerCounters, saveServerCounters, updateCounter } from './services/serverstatsService.js';
 import { logger, startupLog, shutdownLog } from './utils/logger.js';
@@ -340,8 +340,9 @@ class TitanBot extends Client {
         const manageableIds = guildResponse.data
           .filter(guild => {
             const permissions = BigInt(guild.permissions);
-            return (permissions & 0x20n) === 0x20n ||
-                   (permissions & 0x8n) === 0x8n;
+            const canManage = (permissions & 0x20n) === 0x20n ||
+                              (permissions & 0x8n) === 0x8n;
+            return canManage && this.guilds.cache.has(guild.id);
           })
           .map(guild => guild.id);
 
@@ -428,8 +429,9 @@ class TitanBot extends Client {
         // Keep only servers the user can manage
         const manageableGuilds = guildResponse.data.filter(guild => {
           const permissions = BigInt(guild.permissions);
-          return (permissions & 0x20n) === 0x20n ||
-                 (permissions & 0x8n) === 0x8n;
+          const canManage = (permissions & 0x20n) === 0x20n ||
+                            (permissions & 0x8n) === 0x8n;
+          return canManage && this.guilds.cache.has(guild.id);
         });
 
         // Escape text before placing it in HTML
@@ -453,8 +455,8 @@ class TitanBot extends Client {
           "'": '&#39;'
         })[char]);
 
-const guildList = manageableGuilds.length
-  ? `<div class="guild-grid">` + manageableGuilds.map(guild => {
+const addBotUrl = 'https://discord.com/oauth2/authorize?client_id=1573740072325353532';
+const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
       const iconExtension = guild.icon?.startsWith('a_') ? 'gif' : 'png';
       const iconUrl = guild.icon
         ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${iconExtension}?size=128`
@@ -475,8 +477,12 @@ const guildList = manageableGuilds.length
           <div class="drag-handle" aria-hidden="true">⠿</div>
         </div>
       `;
-    }).join('') + `</div>`
-  : '<p>You do not have permission to manage any servers.</p>';
+    }).join('') + `
+      <a class="guild add-bot-card" href="${addBotUrl}" target="_blank" rel="noopener noreferrer">
+        <div class="guild-icon add-bot-icon">＋</div>
+        <span class="guild-name">Add bot</span>
+      </a>
+    </div>`;
 
         res.send(`
           <!DOCTYPE html>
@@ -585,6 +591,8 @@ const guildList = manageableGuilds.length
                 background: #162944;
                 transform: translateY(-3px);
               }
+              .add-bot-card { min-height: 176px; }
+              .add-bot-icon { color: #69b5ff; font-size: 48px; border: 1px dashed #347fd0; }
               .guild-icon {
                 width: 76px;
                 height: 76px;
@@ -617,7 +625,7 @@ const guildList = manageableGuilds.length
               <h1>Aegis Dashboard</h1>
               <p>Welcome, ${escapeHtml(session.user.username)}!</p>
               <div class="server-heading">
-                <h2>Your manageable servers</h2>
+                <h2>Your servers with Aegis</h2>
                 <button id="reorder-toggle" type="button" aria-pressed="false">Reorder</button>
               </div>
               <p id="reorder-status" class="reorder-status" aria-live="polite"></p>
@@ -807,7 +815,7 @@ const guildList = manageableGuilds.length
         );
 
         const selectedGuild = guildResponse.data.find(guild => {
-          if (guild.id !== guildId) return false;
+          if (guild.id !== guildId || !this.guilds.cache.has(guildId)) return false;
 
           const permissions = BigInt(guild.permissions);
 
