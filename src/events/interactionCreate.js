@@ -141,6 +141,9 @@ export default {
             let guildConfig = null;
             if (interaction.guild) {
               guildConfig = await getGuildConfig(client, interaction.guild.id, interactionTraceContext);
+              if (guildConfig?.commandMode === 'prefix') {
+                throw createError('Slash commands are disabled for this server', ErrorTypes.CONFIGURATION, 'This server is set to prefix commands only. Use the server prefix instead.', withTraceContext({ commandName: interaction.commandName, guildId: interaction.guild.id }, interactionTraceContext));
+              }
               const accessKey = resolveSlashAccessKey(interaction);
               if (!(await isCommandEnabled(client, interaction.guild.id, accessKey, command.category))) {
                 throw createError(
