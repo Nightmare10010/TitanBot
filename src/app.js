@@ -945,7 +945,22 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           nav,.panel{background:rgba(13,27,48,.94);border:1px solid #24466f;border-radius:18px;padding:20px;box-shadow:0 18px 55px rgba(0,0,0,.22)}nav{position:sticky;top:18px}.nav{display:block;width:100%;padding:14px 15px;margin:5px 0;border:1px solid transparent;border-radius:11px;background:transparent;color:#a9bdd8;text-align:left;font-weight:700;cursor:pointer;transition:.18s}.nav.active,.nav:hover{background:linear-gradient(110deg,#123d69,#102b4b);border-color:#2866a5;color:white}
           .section{display:none}.section.active{display:block}.muted{color:#9aacc5;font-size:14px;line-height:1.5}.field{margin:17px 0}.field label{display:block;margin-bottom:8px;font-weight:bold;font-size:14px}
           input[type=text],input[type=number],select,textarea{width:100%;padding:11px;border-radius:8px;border:1px solid #29496f;background:#091629;color:#e8f1ff}textarea{min-height:85px;resize:vertical}
-          .role-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.role-picker-heading label{margin:0}.role-count{font-size:12px;font-weight:800;color:#8fc8ff;background:#102b49;border:1px solid #285b8b;border-radius:999px;padding:6px 10px}.role-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:290px;overflow:auto;padding:5px;border:1px solid #203d60;border-radius:13px;background:#081426}.role-option{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 11px;border:1px solid #1d3552;border-radius:10px;background:#0d1d32;cursor:pointer;transition:border-color .15s,background .15s}.role-option:hover{border-color:#347fc0;background:#102744}.role-option:has(input:checked){border-color:#2788e8;background:#12345a;box-shadow:inset 0 0 0 1px #2788e8}.role-option input{position:absolute;opacity:0;pointer-events:none}.role-swatch{width:4px;height:25px;flex:0 0 4px;border-radius:8px;background:var(--role-color)}.role-icon{width:23px;height:23px;object-fit:cover;border-radius:6px;flex:0 0 23px}.role-emoji{width:23px;flex:0 0 23px;text-align:center;font-size:19px;line-height:23px}.role-emoji-empty{font-size:13px;color:#7186a2}.role-option-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800;color:var(--role-color)}.role-checkmark{margin-left:auto;color:#70bdff;font-weight:900;opacity:0}.role-option:has(input:checked) .role-checkmark{opacity:1}@media(max-width:680px){.role-picker{grid-template-columns:1fr}}
+          .role-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.role-picker-heading label{margin:0}.role-count{font-size:12px;font-weight:800;color:#8fc8ff;background:#102b49;border:1px solid #285b8b;border-radius:999px;padding:6px 10px}.role-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:290px;overflow:auto;padding:5px;border:1px solid #203d60;border-radius:13px;background:#081426}.role-option{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 11px;border:1px solid #1d3552;border-radius:10px;background:#0d1d32;cursor:pointer;transition:border-color .15s,background .15s}.role-option:hover{border-color:#347fc0;background:#102744}.role-option:has(input:checked){border-color:#2788e8;background:#12345a;box-shadow:inset 0 0 0 1px #2788e8}.role-option input{position:absolute;opacity:0;pointer-events:none}.role-swatch{width:4px;height:25px;flex:0 0 4px;border-radius:8px;background:var(--role-color)}.role-icon{width:23px;height:23px;object-fit:cover;border-radius:6px;flex:0 0 23px}.role-emoji{width:23px;flex:0 0 23px;text-align:center;font-size:19px;line-height:23px}.role-emoji-empty{font-size:13px;color:#7186a2}.role-option-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800;color:var(--role-color)}.role-checkmark{margin-left:auto;color:#70bdff;font-weight:900;opacity:0}.role-option:has(input:checked) .role-checkmark{opacity:1}
+           .rr-example-wrap{margin-top:22px;padding:16px;border:1px solid #24466c;border-radius:14px;background:linear-gradient(145deg,#0b1a2d,#0d223b)}
+           .rr-example-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;font-size:13px;font-weight:800;color:#c6e3ff}
+           .rr-example-heading span{font-size:10px;letter-spacing:1px;color:#70bdff;background:#12345a;border:1px solid #285b8b;border-radius:20px;padding:4px 8px}
+           .rr-example-discord{display:flex;gap:11px;align-items:flex-start;min-height:150px}
+           .rr-example-avatar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:#1766b3;color:white;font-weight:900}
+           .rr-example-content{flex:1;min-width:0}
+           .rr-example-author{font-size:12px;font-weight:800;color:#f1f5f9;margin:1px 0 8px}
+           .rr-example-author small{font-size:9px;background:#1766b3;border-radius:3px;padding:2px 4px;margin-left:4px}
+           .rr-example-author time{font-weight:400;color:#7f91a8;margin-left:5px}
+           .rr-example-embed{border-left:3px solid #2788e8;border-radius:4px;background:#101b2b;padding:13px 14px;max-width:520px;min-height:112px;transition:opacity .65s ease,transform .65s ease}
+           .rr-example-embed.rr-fading{opacity:0;transform:translateY(-7px)}
+           .rr-example-title{font-size:16px;font-weight:800;color:#f3f7ff;min-height:22px;white-space:pre-wrap;overflow-wrap:anywhere}
+           .rr-example-description{font-size:13px;line-height:1.55;color:#c7d2e0;margin-top:8px;min-height:40px;white-space:pre-wrap;overflow-wrap:anywhere}
+           .rr-example-select{margin-top:12px;border:1px solid #34445b;border-radius:5px;padding:9px 11px;font-size:12px;color:#b8c5d6;background:#182538}
+           @media(max-width:680px){.role-picker{grid-template-columns:1fr}}
           .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.check{display:flex;gap:9px;align-items:center;margin:15px 0}.check input{accent-color:#2589ee;width:17px;height:17px}
           .save{background:linear-gradient(110deg,#1478d4,#299bff);color:white;border:0;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 7px 20px rgba(20,120,212,.2)}.section h2{font-size:23px;margin:4px 0 18px}.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid #2589ee;border-color:#2589ee}.status{color:#8fc4ff;min-height:18px;font-size:13px}.stat-value{font-size:20px;font-weight:700;background:#091629;border:1px solid #29496f;border-radius:8px;padding:14px}
           .upload-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -991,6 +1006,21 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
                 <div class="field"><div class="role-picker-heading"><label>Selectable roles</label><span class="role-count" id="rr-role-count">0 / 5 selected</span></div><div class="role-picker" id="rr-roles">${roles.map(x=>'<label class="role-option"><input type="checkbox" value="'+escapeHtml(x.id)+'"><span class="role-swatch" style="--role-color:'+escapeHtml(x.color)+'"></span>'+(x.iconUrl?'<img class="role-icon" src="'+escapeHtml(x.iconUrl)+'" alt="">' :(x.emoji?'<span class="role-emoji">'+escapeHtml(x.emoji)+'</span>':'<span class="role-emoji role-emoji-empty">●</span>'))+'<span class="role-option-name" style="--role-color:'+escapeHtml(x.color)+'">'+escapeHtml(x.name)+'</span><span class="role-checkmark">✓</span></label>').join('')}</div><p class="muted">Select up to five roles. Each role shows its Discord color and icon or emoji, when available.</p></div>
                 <button class="save" type="submit">Publish reaction-role panel</button><p class="status" id="rr-status"></p>
               </form>
+              <div class="rr-example-wrap">
+                <div class="rr-example-heading">Example panel preview <span>LIVE DEMO</span></div>
+                <div class="rr-example-discord">
+                  <div class="rr-example-avatar">A</div>
+                  <div class="rr-example-content">
+                    <div class="rr-example-author">Aegis <small>APP</small> <time>now</time></div>
+                    <div class="rr-example-embed" id="rr-demo-card">
+                      <div class="rr-example-title" id="rr-demo-title"></div>
+                      <div class="rr-example-description" id="rr-demo-description"></div>
+                      <div class="rr-example-select">☷　Select your roles　⌄</div>
+                    </div>
+                  </div>
+                </div>
+                <p class="muted">Watch how a reaction-role panel can look when published.</p>
+              </div>
               <hr style="border-color:#203b60;margin:24px 0">
               <p class="muted">Manage or delete existing panels with <code>/reactroles dashboard</code>.</p>
             </div>
