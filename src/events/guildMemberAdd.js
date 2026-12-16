@@ -78,25 +78,23 @@ export default {
             }
         }
         
-        if (welcomeConfig?.roleIds && welcomeConfig.roleIds.length > 0) {
-            const delay = welcomeConfig.autoRoleDelay || 0;
-            const singleRoleId = welcomeConfig.roleIds[0];
-            
-            if (delay > 0) {
-                const timeout = setTimeout(async () => {
-                    const role = guild.roles.cache.get(singleRoleId);
-                    if (role) {
-                        await assignRoleSafely(member, role);
-                    }
-                }, delay * 1000);
-                if (typeof timeout.unref === 'function') {
-                    timeout.unref();
-                }
-            } else {
-                const role = guild.roles.cache.get(singleRoleId);
-                if (role) {
+        if (Array.isArray(welcomeConfig?.roleIds) && welcomeConfig.roleIds.length > 0) {
+            const delay = Math.max(0, Math.min(300, Number(welcomeConfig.autoRoleDelay) || 0));
+            const assignConfiguredRoles = async () => {
+                for (const roleId of welcomeConfig.roleIds.slice(0, 10)) {
+                    const role = guild.roles.cache.get(roleId);
+                    if (!role || role.managed || role.position >= (guild.members.me?.roles?.highest?.position ?? -1)) continue;
+                    if (role.permissions.has(PermissionFlagsBits.Administrator) ||
+                        role.permissions.has(PermissionFlagsBits.ManageRoles) ||
+                        role.permissions.has(PermissionFlagsBits.ManageGuild)) continue;
                     await assignRoleSafely(member, role);
                 }
+            };
+            if (delay > 0) {
+                const timeout = setTimeout(() => assignConfiguredRoles().catch(error => logger.warn('Autorole assignment failed:', error)), delay * 1000);
+                if (typeof timeout.unref === 'function') timeout.unref();
+            } else {
+                await assignConfiguredRoles();
             }
         }
         
