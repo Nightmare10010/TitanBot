@@ -1068,7 +1068,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
                 <div class="rr-example-heading">Autorole notification preview <span>DESKTOP DEMO</span></div>
                 <div class="ar-pc-discord">
                   <div class="ar-pc-servers"><div class="ar-pc-server active">T</div><div class="ar-pc-server">🎮</div><div class="ar-pc-server">🌐</div></div>
-                  <aside class="ar-pc-channels"><div class="ar-pc-server-name">The Lime Gang <span>⌄</span></div><div class="ar-pc-channel-group">TEXT CHANNELS <b>＋</b></div><div class="ar-pc-channel active">#　general</div><div class="ar-pc-user"><span class="ar-pc-user-avatar">n</span><span><b>newmember</b><small>Online</small></span></div></aside>
+                  <aside class="ar-pc-channels"><div class="ar-pc-server-name">James server <span>⌄</span></div><div class="ar-pc-channel-group">TEXT CHANNELS <b>＋</b></div><div class="ar-pc-channel active">#　general</div><div class="ar-pc-user"><span class="ar-pc-user-avatar">n</span><span><b>newmember</b><small>Online</small></span></div></aside>
                   <section class="ar-pc-main"><header class="ar-pc-header"><b>general</b><i>🔍　📌　👤</i></header>
                     <div class="ar-pc-messages">
                       <div class="ar-pc-message ar-pc-aegis-message" id="ar-demo-aegis-inline"><img class="ar-aegis-toast-avatar" src="${this.user?.displayAvatarURL?.({extension:'png',size:64})||''}" alt=""><div><div class="ar-pc-author">Aegis <small>APP</small></div><p>you just received the <b>members</b> role!</p></div></div>
