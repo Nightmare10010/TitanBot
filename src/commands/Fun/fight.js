@@ -1,83 +1,26 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { successEmbed, warningEmbed } from '../../utils/embeds.js';
 import { logger } from '../../utils/logger.js';
-
 import { InteractionHelper } from '../../utils/interactionHelper.js';
-const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-const EMBED_DESCRIPTION_LIMIT = 4096;
-
+const rand=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+const LIMIT=4096;
 export default {
-    data: new SlashCommandBuilder()
-    .setName("fight")
-    .setDescription("Starts a simulated 1v1 text-based battle.")
-    .addUserOption((option) =>
-      option
-        .setName("opponent")
-        .setDescription("The user to fight.")
-        .setRequired(true),
-    ),
-  category: 'Fun',
-
-  async execute(interaction, config, client) {
-    await InteractionHelper.safeDefer(interaction);
-
-    const challenger = interaction.user;
-    const opponent = interaction.options.getUser("opponent");
-
-    if (challenger.id === opponent.id) {
-      const embed = warningEmbed(
-        "⚔️ Invalid Challenge",
-        `**${challenger.username}**, you can't fight yourself! That's a draw before it even starts.`
-      );
-      return await InteractionHelper.safeEditReply(interaction, { embeds: [embed] });
-    }
-
-    if (opponent.bot) {
-      const embed = warningEmbed(
-        "⚔️ Invalid Opponent",
-        "You can't fight bots! Challenge a real person instead."
-      );
-      return await InteractionHelper.safeEditReply(interaction, { embeds: [embed] });
-    }
-
-    const winner = rand(0, 1) === 0 ? challenger : opponent;
-    const loser = winner.id === challenger.id ? opponent : challenger;
-    const rounds = rand(3, 7);
-    const damage = rand(10, 50);
-
-    const log = [];
-    log.push(
-      `💥 **${challenger.username}** challenges **${opponent.username}** to a duel! (Best of ${rounds} rounds)`,
-    );
-
-    for (let i = 1; i <= rounds; i++) {
-      const attacker = rand(0, 1) === 0 ? challenger : opponent;
-      const target = attacker.id === challenger.id ? opponent : challenger;
-      const action = [
-        "throws a wild punch",
-        "lands a critical hit",
-        "uses a weak spell",
-        "parries and counterattacks",
-      ][rand(0, 3)];
-      log.push(
-        `\n**Round ${i}:** ${attacker.username} ${action} on ${target.username} for ${rand(1, damage)} damage!`,
-      );
-    }
-
-    const outcomeText = log.join("\n");
-    const winnerText = `👑 **${winner.username}** has defeated ${loser.username} and claims the victory!`;
-    const fullDescription = `${outcomeText}\n\n${winnerText}`;
-
-    const description = fullDescription.length <= EMBED_DESCRIPTION_LIMIT
-      ? fullDescription
-      : `${fullDescription.slice(0, EMBED_DESCRIPTION_LIMIT - 15)}\n\n...`;
-
-    const embed = successEmbed(
-      "🏆 Duel Complete!",
-      description
-    );
-
-    await InteractionHelper.safeEditReply(interaction, { embeds: [embed] });
-    logger.debug(`Fight command executed between ${challenger.id} and ${opponent.id} in guild ${interaction.guildId}`);
-  },
+ data:new SlashCommandBuilder().setName('fight').setDescription('Simulate a friendly 1v1 battle between two members.')
+  .addUserOption(o=>o.setName('member1').setDescription('First fighter').setRequired(true))
+  .addUserOption(o=>o.setName('member2').setDescription('Second fighter').setRequired(true)),
+ category:'Fun',
+ async prefixExecute(i,c,client){return this.execute(i,c,client);},
+ async execute(i,config,client){
+  const first=i.options.getUser('member1'),second=i.options.getUser('member2');
+  if(!first||!second||first.id===second.id)return InteractionHelper.safeReply(i,{embeds:[warningEmbed('⚔️ Choose two fighters','Select two different members.')]});
+  if(first.bot||second.bot)return InteractionHelper.safeReply(i,{embeds:[warningEmbed('⚔️ Invalid fighters','Both fighters must be real members, not bots.')]});
+  await InteractionHelper.safeDefer(i);
+  const winner=rand(0,1)===0?first:second,loser=winner.id===first.id?second:first;
+  const rounds=rand(3,7),log=[`⚔️ **${first.username}** faces **${second.username}**! Best of ${rounds} rounds.`];
+  const actions=['makes a quick move','lands a clever combo','dodges and counterattacks','uses a playful special move'];
+  for(let n=1;n<=rounds;n++){const attacker=rand(0,1)?first:second,target=attacker.id===first.id?second:first;log.push(`**Round ${n}:** ${attacker.username} ${actions[rand(0,actions.length-1)]} against ${target.username}!`);}
+  const full=log.join('\n')+`\n\n🏆 **${winner.username}** wins! ${loser.username} puts up a good fight.`;
+  await InteractionHelper.safeEditReply(i,{embeds:[successEmbed('🏆 Fight complete!',full.length<=LIMIT?full:full.slice(0,LIMIT-3)+'...')]});
+  logger.debug(`Fight command executed between ${first.id} and ${second.id} in guild ${i.guildId}`);
+ }
 };
