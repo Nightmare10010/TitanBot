@@ -139,6 +139,11 @@ function buildDashboardEmbed(config, guild, panelStatus = null, ticketStats = nu
     const panelMsg = `\`${rawMsg.length > 60 ? rawMsg.substring(0, 60) + '…' : rawMsg}\``;
     const btnLabel = `\`${config.ticketButtonLabel || 'Create Ticket'}\``;
 
+    const configuredPanels = Array.isArray(config.ticketPanels) ? config.ticketPanels : [];
+    const panelList = configuredPanels.length
+        ? configuredPanels.map((panel, index) => `**${index + 1}.** <#${panel.channelId}> • ${panel.buttonLabel || 'Create Ticket'}`).join('\n').slice(0, 1000)
+        : 'No additional panels configured.';
+
     let panelStatusValue = formatPanelStatusField(panelStatus);
 
     const openTickets = ticketStats ? String(ticketStats.openCount) : '`—`';
@@ -153,6 +158,7 @@ function buildDashboardEmbed(config, guild, panelStatus = null, ticketStats = nu
         .setColor(getColor('info'))
         .addFields(
             { name: 'Panel Status', value: panelStatusValue, inline: false },
+            { name: `Configured Panels (${configuredPanels.length || (config.ticketPanelChannelId ? 1 : 0)}/5)`, value: panelList, inline: false },
             { name: 'Panel Channel', value: panelChannel, inline: true },
             { name: 'Staff Role', value: staffRole, inline: true },
             { name: '\u200B', value: '\u200B', inline: true },
