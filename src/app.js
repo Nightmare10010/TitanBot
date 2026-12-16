@@ -529,6 +529,18 @@ const guildList = manageableGuilds.length
               #reorder-toggle:hover { background: #247bd4; }
               #reorder-toggle[aria-pressed="true"] { background: #203b60; }
               .reorder-status { min-height: 20px; color: #8fbfff; font-size: 13px; }
+              .support-link {
+                margin-top: 30px;
+                text-align: center;
+                color: #9aacc5;
+                font-size: 14px;
+              }
+              .support-link a {
+                color: #429bff;
+                font-weight: 700;
+                text-decoration: none;
+              }
+              .support-link a:hover { text-decoration: underline; }
               .guild-card { position: relative; min-width: 0; }
               .guild-card .guild { height: calc(100% - 38px); }
               .drag-handle {
@@ -610,6 +622,7 @@ const guildList = manageableGuilds.length
               </div>
               <p id="reorder-status" class="reorder-status" aria-live="polite"></p>
               ${guildList}
+              <p class="support-link">Join the <a href="https://discord.gg/YtBu5m59zT" target="_blank" rel="noopener noreferrer">support server</a>.</p>
             </main>
             <script>
               (() => {
