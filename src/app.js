@@ -959,7 +959,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
            .rr-example-embed.rr-fading{opacity:0;transform:translateY(-7px)}
            .rr-example-title{font-size:16px;font-weight:800;color:#f3f7ff;min-height:22px;white-space:pre-wrap;overflow-wrap:anywhere}
            .rr-example-description{font-size:13px;line-height:1.55;color:#c7d2e0;margin-top:8px;min-height:40px;white-space:pre-wrap;overflow-wrap:anywhere}
-           .rr-example-select{margin-top:12px;border:1px solid #34445b;border-radius:5px;padding:9px 11px;font-size:12px;color:#b8c5d6;background:#182538}
+           .rr-example-options{display:none;margin-top:7px;padding:7px;background:#0b1728;border:1px solid #29496f;border-radius:9px}.rr-example-options.rr-open{display:block;animation:rr-pop .2s ease-out}.rr-example-option{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:7px;color:#dceaff;font-size:13px;background:#142944}.rr-example-option b{margin-left:auto;color:#55b7ff;opacity:0;transform:scale(.6);transition:.2s}.rr-example-option.rr-picked b{opacity:1;transform:scale(1)}@keyframes rr-pop{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}.rr-example-select{margin-top:12px;border:1px solid #34445b;border-radius:5px;padding:9px 11px;font-size:12px;color:#b8c5d6;background:#182538}
            @media(max-width:680px){.role-picker{grid-template-columns:1fr}}
           .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.check{display:flex;gap:9px;align-items:center;margin:15px 0}.check input{accent-color:#2589ee;width:17px;height:17px}
           .save{background:linear-gradient(110deg,#1478d4,#299bff);color:white;border:0;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 7px 20px rgba(20,120,212,.2)}.section h2{font-size:23px;margin:4px 0 18px}.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid #2589ee;border-color:#2589ee}.status{color:#8fc4ff;min-height:18px;font-size:13px}.stat-value{font-size:20px;font-weight:700;background:#091629;border:1px solid #29496f;border-radius:8px;padding:14px}
@@ -1015,7 +1015,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
                     <div class="rr-example-embed" id="rr-demo-card">
                       <div class="rr-example-title" id="rr-demo-title"></div>
                       <div class="rr-example-description" id="rr-demo-description"></div>
-                      <div class="rr-example-select">☷　Select your roles　⌄</div>
+                      <div class="rr-example-select" id="rr-demo-select">☷　Select your roles　⌄</div><div class="rr-example-options" id="rr-demo-options"><div class="rr-example-option" id="rr-demo-announcement">📢 <span>Announcements</span><b>✓</b></div></div>
                     </div>
                   </div>
                 </div>
@@ -1057,16 +1057,20 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           const bindRolePicker=(pickerId,countId,limit)=>{const picker=document.getElementById(pickerId),counter=document.getElementById(countId);if(!picker||!counter)return;const update=()=>{const checked=picker.querySelectorAll('input:checked');counter.textContent=checked.length+' / '+limit+' selected';};picker.addEventListener('change',e=>{const checked=picker.querySelectorAll('input:checked');if(checked.length>limit&&e.target.checked)e.target.checked=false;update();});update();};
           bindRolePicker('rr-roles','rr-role-count',5);bindRolePicker('autoroles','ar-role-count',10);
           (function animateReactionRoleExample(){
-            const title=document.getElementById('rr-demo-title'),description=document.getElementById('rr-demo-description'),card=document.getElementById('rr-demo-card');
-            if(!title||!description||!card)return;
+            const title=document.getElementById('rr-demo-title'),description=document.getElementById('rr-demo-description'),card=document.getElementById('rr-demo-card'),select=document.getElementById('rr-demo-select'),options=document.getElementById('rr-demo-options'),announcement=document.getElementById('rr-demo-announcement');
+            if(!title||!description||!card||!select||!options||!announcement)return;
             const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
             const type=async(el,value)=>{for(let i=0;i<value.length;i++){el.textContent=value.slice(0,i+1);await wait(58);}};
             (async()=>{while(true){
-              card.classList.remove('rr-fading');title.textContent='';description.textContent='';
+              card.classList.remove('rr-fading');options.classList.remove('rr-open');announcement.classList.remove('rr-picked');select.textContent='☷　Select your roles　⌄';title.textContent='';description.textContent='';
               await wait(450);await type(title,'choose your ping roles');await wait(350);
-              await type(description,'announcements - get pinged about announcements');await wait(2300);
+              await type(description,'announcements - get pinged about announcements');await wait(1200);
+              select.textContent='☷　Select your roles　⌃';options.classList.add('rr-open');await wait(650);
+              announcement.classList.add('rr-picked');await wait(900);
+              options.classList.remove('rr-open');select.textContent='📢　Announcements selected　⌄';await wait(1800);
               card.classList.add('rr-fading');await wait(750);
             }})();
+          })();
           })();
           const rrForm=document.getElementById('rr-setup-form');
           if(rrForm)rrForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('rr-status'),button=rrForm.querySelector('button[type=submit]'),roleIds=Array.from(document.querySelectorAll('#rr-roles input:checked')).map(x=>x.value);if(roleIds.length<1||roleIds.length>5){status.textContent='Choose between 1 and 5 roles.';return;}button.disabled=true;status.textContent='Publishing panel…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/reaction-roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channelId:val('rr-channel'),title:val('rr-title'),description:val('rr-description'),roleIds})});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Could not create panel.');status.innerHTML='Panel published! <a href="'+j.url+'" target="_blank" rel="noopener">Open message</a>';rrForm.reset();}catch(err){status.textContent=err.message;}finally{button.disabled=false;}});
