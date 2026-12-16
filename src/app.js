@@ -297,6 +297,83 @@ class TitanBot extends Client {
     }
 });
     
+    app.post('/dashboard/reorder', express.urlencoded({ extended: false }), async (req, res) => {
+      try {
+        const cookies = (req.headers.cookie || '').split(';');
+        const sessionCookie = cookies.find(cookie =>
+          cookie.trim().startsWith('aegis_session=')
+        );
+
+        if (!sessionCookie) return res.redirect('/auth/discord');
+
+        const sessionId = sessionCookie.split('=').slice(1).join('=').trim();
+        if (!/^[a-f0-9]{64}$/i.test(sessionId)) {
+          return res.redirect('/auth/discord');
+        }
+
+        if (!this.db || !this.db.isAvailable()) {
+          return res.status(503).send('Dashboard temporarily unavailable.');
+        }
+
+        const session = await this.db.get(`auth:session:${sessionId}`);
+        if (!session || !session.token || !session.user) {
+          return res.redirect('/auth/discord');
+        }
+
+        const encryptionKey = crypto.scryptSync(
+          process.env.SESSION_SECRET,
+          'aegis-oauth-v1',
+          32
+        );
+        const iv = Buffer.from(session.token.iv, 'hex');
+        const tag = Buffer.from(session.token.tag, 'hex');
+        const encryptedData = Buffer.from(session.token.data, 'hex');
+        const decipher = crypto.createDecipheriv('aes-256-gcm', encryptionKey, iv);
+        decipher.setAuthTag(tag);
+        const accessToken = Buffer.concat([
+          decipher.update(encryptedData),
+          decipher.final()
+        ]).toString('utf8');
+
+        const guildResponse = await axios.get(
+          'https://discord.com/api/users/@me/guilds',
+          { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+
+        const manageableGuilds = guildResponse.data.filter(guild => {
+          const permissions = BigInt(guild.permissions);
+          return (permissions & 0x20n) === 0x20n ||
+                 (permissions & 0x8n) === 0x8n;
+        });
+
+        const orderKey = `dashboard:order:${session.user.id}`;
+        const savedOrder = await this.db.get(orderKey, []);
+        const order = Array.isArray(savedOrder)
+          ? savedOrder.filter(id => manageableGuilds.some(guild => guild.id === id))
+          : [];
+        for (const guild of manageableGuilds) {
+          if (!order.includes(guild.id)) order.push(guild.id);
+        }
+
+        const guildId = req.body.guildId;
+        const direction = req.body.direction;
+        const index = order.indexOf(guildId);
+
+        if (index !== -1 && (direction === 'up' || direction === 'down')) {
+          const target = direction === 'up' ? index - 1 : index + 1;
+          if (target >= 0 && target < order.length) {
+            [order[index], order[target]] = [order[target], order[index]];
+            await this.db.set(orderKey, order, OAUTH_SESSION_TTL);
+          }
+        }
+
+        return res.redirect('/dashboard');
+      } catch (error) {
+        console.error('Dashboard reorder error:', error.response?.data || error.message);
+        return res.status(500).send('Could not reorder your servers.');
+      }
+    });
+
     app.get('/dashboard', async (req, res) => {
       try {
         // Read the session cookie
@@ -363,7 +440,19 @@ class TitanBot extends Client {
         });
 
         // Escape text before placing it in HTML
-        const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        const orderKey = `dashboard:order:${session.user.id}`;
+    const savedOrder = await this.db.get(orderKey, []);
+    const guildOrder = Array.isArray(savedOrder) ? savedOrder : [];
+    manageableGuilds.sort((a, b) => {
+      const aIndex = guildOrder.indexOf(a.id);
+      const bIndex = guildOrder.indexOf(b.id);
+      if (aIndex === -1 && bIndex === -1) return 0;
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
+      return aIndex - bIndex;
+    });
+
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
           '&': '&amp;',
           '<': '&lt;',
           '>': '&gt;',
@@ -378,16 +467,31 @@ const guildList = manageableGuilds.length
         ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${iconExtension}?size=128`
         : null;
 
+      const guildIndex = manageableGuilds.findIndex(item => item.id === guild.id);
       return `
-        <a class="guild" href="/dashboard/server/${encodeURIComponent(guild.id)}">
-          <div class="guild-icon">
-            ${iconUrl
-              ? `<img src="${iconUrl}" alt="">`
-              : `<span>${escapeHtml(guild.name.charAt(0).toUpperCase())}</span>`
-            }
+        <div class="guild-card">
+          <a class="guild" href="/dashboard/server/${encodeURIComponent(guild.id)}">
+            <div class="guild-icon">
+              ${iconUrl
+                ? `<img src="${iconUrl}" alt="">`
+                : `<span>${escapeHtml(guild.name.charAt(0).toUpperCase())}</span>`
+              }
+            </div>
+            <span class="guild-name">${escapeHtml(guild.name)}</span>
+          </a>
+          <div class="guild-order">
+            <form method="POST" action="/dashboard/reorder">
+              <input type="hidden" name="guildId" value="${escapeHtml(guild.id)}">
+              <input type="hidden" name="direction" value="up">
+              <button type="submit" ${guildIndex === 0 ? 'disabled' : ''} aria-label="Move ${escapeHtml(guild.name)} up">↑</button>
+            </form>
+            <form method="POST" action="/dashboard/reorder">
+              <input type="hidden" name="guildId" value="${escapeHtml(guild.id)}">
+              <input type="hidden" name="direction" value="down">
+              <button type="submit" ${guildIndex === manageableGuilds.length - 1 ? 'disabled' : ''} aria-label="Move ${escapeHtml(guild.name)} down">↓</button>
+            </form>
           </div>
-          <span class="guild-name">${escapeHtml(guild.name)}</span>
-        </a>
+        </div>
       `;
     }).join('') + `</div>`
   : '<p>You do not have permission to manage any servers.</p>';
@@ -416,6 +520,38 @@ const guildList = manageableGuilds.length
                 display: grid;
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 18px;
+              }
+              .guild-card {
+                min-width: 0;
+                background: #111e33;
+                border: 1px solid #203b60;
+                border-radius: 14px;
+                overflow: hidden;
+              }
+              .guild-order {
+                display: flex;
+                justify-content: center;
+                gap: 10px;
+                padding: 0 16px 16px;
+              }
+              .guild-order form { margin: 0; }
+              .guild-order button {
+                width: 38px;
+                height: 34px;
+                border: 1px solid #31527a;
+                border-radius: 8px;
+                background: #162944;
+                color: #dcecff;
+                font-size: 18px;
+                cursor: pointer;
+              }
+              .guild-order button:hover:not(:disabled) {
+                border-color: #429bff;
+                background: #203b60;
+              }
+              .guild-order button:disabled {
+                opacity: .35;
+                cursor: not-allowed;
               }
               .guild {
                 display: flex;
