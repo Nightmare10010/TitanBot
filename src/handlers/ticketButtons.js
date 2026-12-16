@@ -104,7 +104,7 @@ async function ensureTicketPermission(interaction, client, actionLabel, options 
 
 const createTicketHandler = {
   name: 'create_ticket',
-  async execute(interaction, client) {
+  async execute(interaction, client, args = []) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
 
@@ -116,7 +116,15 @@ const createTicketHandler = {
       }
 
       const config = await getGuildConfig(client, interaction.guildId);
-      const maxTicketsPerUser = config.maxTicketsPerUser || 3;
+      const panelId = args?.[0] || null;
+      const panel = panelId
+        ? (config.ticketPanels || []).find(item => item.id === panelId)
+        : null;
+      if (panelId && !panel) {
+        await replyUserError(interaction, { type: ErrorTypes.CONFIGURATION, message: 'This ticket panel is no longer configured.' });
+        return;
+      }
+      const maxTicketsPerUser = panel?.maxTicketsPerUser || config.maxTicketsPerUser || 3;
       
       const { getUserTicketCount } = await import('../services/ticket.js');
       const currentTicketCount = await getUserTicketCount(interaction.guildId, interaction.user.id);
@@ -126,7 +134,7 @@ const createTicketHandler = {
       }
       
       const modal = new ModalBuilder()
-        .setCustomId('create_ticket_modal')
+        .setCustomId(panelId ? `create_ticket_modal:${panelId}` : 'create_ticket_modal')
         .setTitle('Create a Ticket');
 
       const reasonInput = new TextInputBuilder()
@@ -152,7 +160,7 @@ const createTicketHandler = {
 
 const createTicketModalHandler = {
   name: 'create_ticket_modal',
-  async execute(interaction, client) {
+  async execute(interaction, client, args = []) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
 
@@ -161,7 +169,15 @@ const createTicketModalHandler = {
       
       const reason = interaction.fields.getTextInputValue('reason');
       const config = await getGuildConfig(client, interaction.guildId);
-      const categoryId = config.ticketCategoryId || null;
+      const panelId = args?.[0] || null;
+      const panel = panelId
+        ? (config.ticketPanels || []).find(item => item.id === panelId)
+        : null;
+      if (panelId && !panel) {
+        await replyUserError(interaction, { type: ErrorTypes.CONFIGURATION, message: 'This ticket panel is no longer configured.' });
+        return;
+      }
+      const categoryId = panel?.categoryId || config.ticketCategoryId || null;
       
       const { channel } = await createTicket(
         interaction.guild,
