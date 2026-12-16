@@ -723,6 +723,46 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
 
     
 
+    app.post('/dashboard/server/:guildId/profile', express.json({ limit: '12mb' }), async (req, res) => {
+      try {
+        const cookie=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('aegis_session='));
+        if(!cookie)return res.status(401).json({error:'Please log in again.'});
+        const sid=cookie.split('=').slice(1).join('=').trim(), gid=req.params.guildId;
+        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
+        if(!this.db||!this.db.isAvailable())return res.status(503).json({error:'Dashboard unavailable.'});
+        const session=await this.db.get(`auth:session:${sid}`);
+        if(!session?.token||!session?.user)return res.status(401).json({error:'Please log in again.'});
+        const key=crypto.scryptSync(process.env.SESSION_SECRET,'aegis-oauth-v1',32);
+        const decipher=crypto.createDecipheriv('aes-256-gcm',Buffer.from(session.token.iv,'hex'),Buffer.from(session.token.tag,'hex'));
+        const userToken=Buffer.concat([decipher.update(Buffer.from(session.token.data,'hex')),decipher.final()]).toString('utf8');
+        const guilds=await axios.get('https://discord.com/api/users/@me/guilds',{headers:{Authorization:`Bearer ${userToken}`}});
+        const owned=guilds.data.some(g=>g.id===gid&&g.owner===true);
+        const guild=this.guilds.cache.get(gid);
+        if(!owned||!guild)return res.status(403).json({error:'Only this server owner can edit Aegis profile settings.'});
+        const body=req.body||{}, update={};
+        if(typeof body.nickname==='string'){
+          const nickname=body.nickname.trim();
+          if(nickname.length>32)return res.status(400).json({error:'The server-specific bot name must be 32 characters or fewer.'});
+          update.nick=nickname||null;
+        }
+        for(const field of ['avatar','banner']){
+          if(body[field]!==undefined){
+            const value=body[field];
+            if(value===null||value===''){update[field]=null;continue;}
+            if(typeof value!=='string'||value.length>10_500_000||!/^data:image\\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(value))return res.status(400).json({error:`Choose a valid PNG, JPG, GIF, or WebP ${field} image under 7 MB.`});
+            update[field]=value;
+          }
+        }
+        if(!Object.keys(update).length)return res.status(400).json({error:'No profile changes were provided.'});
+        await axios.patch(`https://discord.com/api/v10/guilds/${gid}/members/@me`,update,{headers:{Authorization:`Bot ${config.bot.token}`,'Content-Type':'application/json'}});
+        return res.json({success:true});
+      }catch(error){
+        console.error('Aegis guild profile update error:',error.response?.data||error.message);
+        const discordMessage=error.response?.data?.message;
+        return res.status(500).json({error:discordMessage||'Discord could not update the bot profile. This server may not support one of the selected profile images.'});
+      }
+    });
+
     app.post('/dashboard/server/:guildId/settings', express.json({ limit: '32kb' }), async (req, res) => {
       try {
         const cookie=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('aegis_session='));
@@ -840,6 +880,9 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         const welcomeConfig = await getWelcomeConfig(this, guildId);
         const level = guildConfig.leveling || { enabled:true, xpRange:{min:15,max:25}, xpCooldown:20, announceLevelUp:true, levelUpMessage:'{user} has leveled up to level {level}!', levelUpChannel:null };
         const botGuild = this.guilds.cache.get(guildId);
+        const isServerOwner = String(botGuild?.ownerId||'') === String(session.user.id);
+        const botMember = botGuild?.members?.me;
+        const memberCount = botGuild?.memberCount ?? 0;
         const channels = botGuild ? botGuild.channels.cache.filter(x=>x.isTextBased()).map(x=>({id:x.id,name:x.name})) : [];
         const roles = botGuild ? botGuild.roles.cache.filter(x=>x.id!==guildId&&!x.managed).map(x=>({id:x.id,name:x.name})) : [];
         const opts = (items, selected, empty) => '<option value="">'+empty+'</option>'+items.map(x=>'<option value="'+escapeHtml(x.id)+'" '+(x.id===selected?'selected':'')+'>'+escapeHtml(x.name)+'</option>').join('');
@@ -853,12 +896,12 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           .section{display:none}.section.active{display:block}.muted{color:#9aacc5;font-size:14px;line-height:1.5}.field{margin:17px 0}.field label{display:block;margin-bottom:8px;font-weight:bold;font-size:14px}
           input[type=text],input[type=number],select,textarea{width:100%;padding:11px;border-radius:8px;border:1px solid #29496f;background:#091629;color:#e8f1ff}textarea{min-height:85px;resize:vertical}
           .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.check{display:flex;gap:9px;align-items:center;margin:15px 0}.check input{accent-color:#2589ee;width:17px;height:17px}
-          .save{background:#176fc5;color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:bold;cursor:pointer}.status{color:#8fc4ff;min-height:18px;font-size:13px}
+          .save{background:#176fc5;color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:bold;cursor:pointer}.status{color:#8fc4ff;min-height:18px;font-size:13px}.stat-value{font-size:20px;font-weight:700;background:#091629;border:1px solid #29496f;border-radius:8px;padding:14px}
           @media(max-width:680px){.layout{grid-template-columns:1fr}nav{display:grid;grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}
           </style></head><body><main><a href="/dashboard">← All servers</a><h1>${escapeHtml(selectedGuild.name)}</h1><p class="muted">Manage Aegis features for this server.</p>
           <div class="layout"><nav><button class="nav active" data-tab="overview">Overview</button><button class="nav" data-tab="levels">Levels</button><button class="nav" data-tab="greetings">Greetings</button><button class="nav" data-tab="moderation">Moderation</button></nav>
           <div class="panel">
-          <section class="section active" id="overview"><h2>Server settings</h2><p class="muted">Choose a category to configure. Your changes apply only to this server.</p></section>
+          <section class="section active" id="overview"><h2>Server overview</h2><div class="two"><div class="field"><label>Server name</label><div class="stat-value">${escapeHtml(botGuild.name)}</div></div><div class="field"><label>Members</label><div class="stat-value">${Number(memberCount).toLocaleString('en-US')}</div></div></div><p class="muted">Choose a category to configure. Your changes apply only to this server.</p>${isServerOwner?`<hr style="border-color:#203b60;margin:24px 0"><h2>Bot profile for this server</h2><p class="muted">Only the owner of this server can edit these details. Changes here affect Aegis only in this server, not anywhere else.</p><form id="profile-form"><div class="field"><label>Bot name in this server</label><input id="botnickname" type="text" maxlength="32" value="${escapeHtml(botMember?.nickname||'')}" placeholder="Use default bot name"></div><div class="field"><label>Server-specific profile picture</label><input id="botavatar" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><p class="muted">PNG, JPG, GIF, or WebP. Leave empty to keep the current picture.</p></div><div class="field"><label>Server-specific banner</label><input id="botbanner" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><p class="muted">This is separate from the bot's global banner. Discord may restrict profile media on some servers.</p></div><button class="save" type="submit">Save bot profile</button><p class="status" id="profile-status"></p></form>`:`<p class="muted">Bot profile customization is available only to this server’s owner.</p>`}</section>
           <section class="section" id="levels"><h2>Leveling</h2><form data-section="leveling">
           <label class="check"><input id="lev-enabled" type="checkbox" ${level.enabled?'checked':''}> Enable leveling</label>
           <div class="two"><div class="field"><label>Minimum XP per message</label><input id="minxp" type="number" min="1" max="1000" value="${level.xpRange?.min??level.xpPerMessage?.min??15}"></div><div class="field"><label>Maximum XP per message</label><input id="maxxp" type="number" min="1" max="1000" value="${level.xpRange?.max??level.xpPerMessage?.max??25}"></div></div>
@@ -884,6 +927,8 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           </div></div></main><script>
           const gid=${JSON.stringify(guildId)}, val=id=>document.getElementById(id).value, on=id=>document.getElementById(id).checked;
           document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));}));
+          const profileForm=document.getElementById('profile-form');
+          if(profileForm)profileForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('profile-status');status.textContent='Saving…';const readFile=input=>new Promise((resolve,reject)=>{const file=input.files[0];if(!file)return resolve(undefined);if(file.size>7*1024*1024)return reject(new Error('Each image must be under 7 MB.'));const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read the selected image.'));reader.readAsDataURL(file);});try{const data={nickname:document.getElementById('botnickname').value};const avatar=await readFile(document.getElementById('botavatar'));const banner=await readFile(document.getElementById('botbanner'));if(avatar!==undefined)data.avatar=avatar;if(banner!==undefined)data.banner=banner;const response=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||'Could not save profile.');status.textContent='Bot profile saved for this server!';}catch(error){status.textContent=error.message;}});
           document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
           if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
           else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
