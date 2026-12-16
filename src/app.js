@@ -163,6 +163,38 @@ class TitanBot extends Client {
       next();
     });
 
+    app.get('/auth/discord', async (req, res) => {
+    try {
+        if (!this.db || !this.db.isAvailable()) {
+            return res.status(503).send('Login is temporarily unavailable. Please try again later.');
+        }
+
+        const state = crypto.randomBytes(32).toString('hex');
+
+        const saved = await this.db.set(
+            `auth:state:${state}`,
+            { createdAt: Date.now() },
+            OAUTH_STATE_TTL
+        );
+
+        if (!saved) {
+            return res.status(503).send('Could not start login. Please try again.');
+        }
+
+        const params = new URLSearchParams({
+            client_id: process.env.CLIENT_ID,
+            redirect_uri: 'https://aegis-production-de418a6f.up.railway.app/auth/discord/callback',
+            response_type: 'code',
+            scope: 'identify guilds',
+            state
+        });
+
+        res.redirect(`https://discord.com/oauth2/authorize?${params.toString()}`);
+    } catch (error) {
+        console.error('Discord login error:', error);
+        res.status(500).send('Something went wrong while starting login.');
+    }
+});
     app.get('/health', (req, res) => {
       const dbStatus = this.db?.getStatus?.() || { isDegraded: 'unknown' };
       const status = {
