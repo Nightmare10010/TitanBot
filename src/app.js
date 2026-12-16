@@ -714,6 +714,38 @@ const guildList = manageableGuilds.length
     });
 
     
+
+    app.post('/dashboard/server/:guildId/settings', express.json({ limit: '32kb' }), async (req, res) => {
+      try {
+        const cookie=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('aegis_session='));
+        if(!cookie)return res.status(401).json({error:'Please log in again.'});
+        const sid=cookie.split('=').slice(1).join('=').trim(), gid=req.params.guildId;
+        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
+        if(!this.db||!this.db.isAvailable())return res.status(503).json({error:'Dashboard unavailable.'});
+        const session=await this.db.get(`auth:session:${sid}`);
+        if(!session?.token||!session?.user)return res.status(401).json({error:'Please log in again.'});
+        const key=crypto.scryptSync(process.env.SESSION_SECRET,'aegis-oauth-v1',32);
+        const d=crypto.createDecipheriv('aes-256-gcm',Buffer.from(session.token.iv,'hex'),Buffer.from(session.token.tag,'hex'));
+        const token=Buffer.concat([d.update(Buffer.from(session.token.data,'hex')),d.final()]).toString('utf8');
+        const list=await axios.get('https://discord.com/api/users/@me/guilds',{headers:{Authorization:`Bearer ${token}`}});
+        const permitted=list.data.some(g=>{if(g.id!==gid)return false;const p=BigInt(g.permissions);return (p&0x20n)===0x20n||(p&0x8n)===0x8n;});
+        if(!permitted)return res.status(403).json({error:'You cannot manage this server.'});
+        const b=req.body||{}, str=(v,n=1000)=>typeof v==='string'?v.trim().slice(0,n):'';
+        if(b.section==='leveling'){
+          const cfg=await getGuildConfig(this,gid), old=cfg.leveling||{}, min=Math.max(1,Math.min(1000,Number(b.minXp)||15)),max=Math.max(min,Math.min(1000,Number(b.maxXp)||25));
+          cfg.leveling={...old,enabled:b.enabled===true,xpRange:{min,max},xpPerMessage:{min,max},xpCooldown:Math.max(0,Math.min(3600,Number(b.cooldown)||0)),announceLevelUp:b.announce===true,levelUpMessage:str(b.levelUpMessage)||'{user} has leveled up to level {level}!',levelUpChannel:str(b.levelUpChannel,30)||null};
+          const {setGuildConfig}=await import('./services/config/guildConfig.js');await setGuildConfig(this,gid,cfg);
+        }else if(b.section==='greetings'){
+          const old=await getWelcomeConfig(this,gid),ok=await saveWelcomeConfig(this,gid,{...old,enabled:b.welcomeEnabled===true,channelId:str(b.welcomeChannel,30)||null,welcomeMessage:str(b.welcomeMessage)||'Welcome {user} to {server}!',welcomePing:b.welcomePing===true,goodbyeEnabled:b.goodbyeEnabled===true,goodbyeChannelId:str(b.goodbyeChannel,30)||null,leaveMessage:str(b.goodbyeMessage)||'{user} has left the server.',goodbyePing:b.goodbyePing===true});
+          if(!ok)return res.status(500).json({error:'Could not save greetings.'});
+        }else if(b.section==='moderation'){
+          const cfg=await getGuildConfig(this,gid);cfg.modRole=str(b.modRole,30)||null;cfg.adminRole=str(b.adminRole,30)||null;cfg.logChannelId=str(b.logChannel,30)||null;
+          const {setGuildConfig}=await import('./services/config/guildConfig.js');await setGuildConfig(this,gid,cfg);
+        }else return res.status(400).json({error:'Unknown settings section.'});
+        return res.json({success:true});
+      }catch(error){console.error('Aegis settings save error:',error.message);return res.status(500).json({error:'Could not save settings.'});}
+    });
+
     app.get('/dashboard/server/:guildId', async (req, res) => {
       try {
         const cookies = (req.headers.cookie || '').split(';');
@@ -795,50 +827,61 @@ const guildList = manageableGuilds.length
           "'": '&#39;'
         })[char]);
 
+
+        const guildConfig = await getGuildConfig(this, guildId);
+        const welcomeConfig = await getWelcomeConfig(this, guildId);
+        const level = guildConfig.leveling || { enabled:true, xpRange:{min:15,max:25}, xpCooldown:20, announceLevelUp:true, levelUpMessage:'{user} has leveled up to level {level}!', levelUpChannel:null };
+        const botGuild = this.guilds.cache.get(guildId);
+        const channels = botGuild ? botGuild.channels.cache.filter(x=>x.isTextBased()).map(x=>({id:x.id,name:x.name})) : [];
+        const roles = botGuild ? botGuild.roles.cache.filter(x=>x.id!==guildId&&!x.managed).map(x=>({id:x.id,name:x.name})) : [];
+        const opts = (items, selected, empty) => '<option value="">'+empty+'</option>'+items.map(x=>'<option value="'+escapeHtml(x.id)+'" '+(x.id===selected?'selected':'')+'>'+escapeHtml(x.name)+'</option>').join('');
+
         res.send(`
-          <!DOCTYPE html>
-          <html lang="en">
-          <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Aegis - ${escapeHtml(selectedGuild.name)}</title>
-            <style>
-              body {
-                margin: 0;
-                padding: 40px 20px;
-                background: #080f1e;
-                color: #e8f1ff;
-                font-family: Arial, sans-serif;
-              }
-              main {
-                max-width: 800px;
-                margin: auto;
-              }
-              h1 { color: #429bff; }
-              a { color: #429bff; }
-              .panel {
-                background: #111e33;
-                border: 1px solid #203b60;
-                border-radius: 10px;
-                padding: 22px;
-                margin-top: 20px;
-              }
-            </style>
-          </head>
-          <body>
-            <main>
-              <h1>${escapeHtml(selectedGuild.name)}</h1>
-              <p>Welcome to this server's Aegis settings.</p>
-              <div class="panel">
-                <h2>Server dashboard</h2>
-                <p>Server ID: ${escapeHtml(selectedGuild.id)}</p>
-                <p>Configuration options will appear here as we build them.</p>
-              </div>
-              <p><a href="/dashboard">← Back to all servers</a></p>
-            </main>
-          </body>
-          </html>
-        `);
+          <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>Aegis — ${escapeHtml(selectedGuild.name)}</title><style>
+          *{box-sizing:border-box}body{margin:0;padding:30px 18px;background:#080f1e;color:#e8f1ff;font-family:Arial,sans-serif}main{max-width:1050px;margin:auto}
+          h1{color:#429bff}a{color:#69b5ff;text-decoration:none}.layout{display:grid;grid-template-columns:210px 1fr;gap:20px;margin-top:24px}
+          nav,.panel{background:#111e33;border:1px solid #203b60;border-radius:14px;padding:18px}.nav{display:block;width:100%;padding:13px;margin:4px 0;border:0;border-radius:8px;background:transparent;color:#c7d8ef;text-align:left;font-weight:bold;cursor:pointer}.nav.active,.nav:hover{background:#17365a;color:white}
+          .section{display:none}.section.active{display:block}.muted{color:#9aacc5;font-size:14px;line-height:1.5}.field{margin:17px 0}.field label{display:block;margin-bottom:8px;font-weight:bold;font-size:14px}
+          input[type=text],input[type=number],select,textarea{width:100%;padding:11px;border-radius:8px;border:1px solid #29496f;background:#091629;color:#e8f1ff}textarea{min-height:85px;resize:vertical}
+          .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.check{display:flex;gap:9px;align-items:center;margin:15px 0}.check input{accent-color:#2589ee;width:17px;height:17px}
+          .save{background:#176fc5;color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:bold;cursor:pointer}.status{color:#8fc4ff;min-height:18px;font-size:13px}
+          @media(max-width:680px){.layout{grid-template-columns:1fr}nav{display:grid;grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}
+          </style></head><body><main><a href="/dashboard">← All servers</a><h1>${escapeHtml(selectedGuild.name)}</h1><p class="muted">Manage Aegis features for this server.</p>
+          <div class="layout"><nav><button class="nav active" data-tab="overview">Overview</button><button class="nav" data-tab="levels">Levels</button><button class="nav" data-tab="greetings">Greetings</button><button class="nav" data-tab="moderation">Moderation</button></nav>
+          <div class="panel">
+          <section class="section active" id="overview"><h2>Server settings</h2><p class="muted">Choose a category to configure. Your changes apply only to this server.</p></section>
+          <section class="section" id="levels"><h2>Leveling</h2><form data-section="leveling">
+          <label class="check"><input id="lev-enabled" type="checkbox" ${level.enabled?'checked':''}> Enable leveling</label>
+          <div class="two"><div class="field"><label>Minimum XP per message</label><input id="minxp" type="number" min="1" max="1000" value="${level.xpRange?.min??level.xpPerMessage?.min??15}"></div><div class="field"><label>Maximum XP per message</label><input id="maxxp" type="number" min="1" max="1000" value="${level.xpRange?.max??level.xpPerMessage?.max??25}"></div></div>
+          <div class="field"><label>XP cooldown (seconds)</label><input id="cooldown" type="number" min="0" max="3600" value="${level.xpCooldown??20}"></div>
+          <label class="check"><input id="announce" type="checkbox" ${level.announceLevelUp!==false?'checked':''}> Announce level-ups</label>
+          <div class="field"><label>Level-up message</label><textarea id="levelmsg">${escapeHtml(level.levelUpMessage||'{user} has leveled up to level {level}!')}</textarea><p class="muted">Placeholders: {user}, {level}, {xp}, {xpNeeded}</p></div>
+          <div class="field"><label>Announcement channel</label><select id="levelchannel">${opts(channels,level.levelUpChannel,'Use server default')}</select></div><button class="save">Save level settings</button><p class="status"></p></form></section>
+          <section class="section" id="greetings"><h2>Welcome & goodbye</h2><form data-section="greetings">
+          <h3>Welcome</h3><label class="check"><input id="wenabled" type="checkbox" ${welcomeConfig.enabled?'checked':''}> Enable welcome messages</label>
+          <div class="field"><label>Welcome channel</label><select id="wchannel">${opts(channels,welcomeConfig.channelId,'Choose a channel')}</select></div>
+          <div class="field"><label>Welcome message</label><textarea id="wmessage">${escapeHtml(welcomeConfig.welcomeMessage||'Welcome {user} to {server}!')}</textarea><p class="muted">Placeholders: {user}, {server}, {memberCount}</p></div>
+          <label class="check"><input id="wping" type="checkbox" ${welcomeConfig.welcomePing?'checked':''}> Mention joining member</label>
+          <hr style="border-color:#203b60;margin:24px 0"><h3>Goodbye</h3><label class="check"><input id="genabled" type="checkbox" ${welcomeConfig.goodbyeEnabled?'checked':''}> Enable goodbye messages</label>
+          <div class="field"><label>Goodbye channel</label><select id="gchannel">${opts(channels,welcomeConfig.goodbyeChannelId,'Choose a channel')}</select></div>
+          <div class="field"><label>Goodbye message</label><textarea id="gmessage">${escapeHtml(welcomeConfig.leaveMessage||'{user} has left the server.')}</textarea></div>
+          <label class="check"><input id="gping" type="checkbox" ${welcomeConfig.goodbyePing?'checked':''}> Mention leaving member</label>
+          <button class="save">Save greeting settings</button><p class="status"></p></form></section>
+          <section class="section" id="moderation"><h2>Moderation</h2><form data-section="moderation">
+          <div class="field"><label>Moderator role</label><select id="modrole">${opts(roles,guildConfig.modRole,'No role')}</select></div>
+          <div class="field"><label>Administrator role</label><select id="adminrole">${opts(roles,guildConfig.adminRole,'No role')}</select></div>
+          <div class="field"><label>Moderation log channel</label><select id="logchannel">${opts(channels,guildConfig.logChannelId,'No channel')}</select></div>
+          <button class="save">Save moderation settings</button><p class="status"></p></form></section>
+          </div></div></main><script>
+          const gid=${JSON.stringify(guildId)}, val=id=>document.getElementById(id).value, on=id=>document.getElementById(id).checked;
+          document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));}));
+          document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
+          if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
+          else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
+          else data={section,modRole:val('modrole'),adminRole:val('adminrole'),logChannel:val('logchannel')};
+          s.textContent='Saving…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Save failed');s.textContent='Saved successfully.';}catch(err){s.textContent=err.message;}}));
+          </script></body></html>`);
       } catch (error) {
         console.error('Server dashboard error:', error.response?.data || error.message);
         return res.status(500).send('Could not load this server dashboard.');
