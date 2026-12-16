@@ -20,7 +20,8 @@ import { shutdownMusic } from './services/music/playerHandler.js';
 import pkg from '../package.json' with { type: 'json' };
 import { EXPECTED_SCHEMA_VERSION, EXPECTED_SCHEMA_LABEL } from './config/database/schemaVersion.js';
 
-const oauthSessions = new Map();
+const OAUTH_STATE_TTL = 10 * 60;
+const OAUTH_SESSION_TTL = 7 * 24 * 60 * 60;
 class TitanBot extends Client {
   constructor() {
     super({
