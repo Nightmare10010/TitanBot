@@ -1011,11 +1011,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
     });
 
     app.get('/', (req, res) => {
-      res.status(200).json({ 
-        message: 'TitanBot System Online',
-        version: pkg.version,
-        timestamp: new Date().toISOString()
-      });
+      return res.redirect('/dashboard');
     });
 
     const startServer = (port, attempt = 0) => {
