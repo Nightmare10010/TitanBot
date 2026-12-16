@@ -21,6 +21,13 @@ import {
 
 const MESSAGE_XP_RATE_LIMIT_ATTEMPTS = 12;
 const MESSAGE_XP_RATE_LIMIT_WINDOW_MS = 10000;
+const moderationActivity = new Map();
+const BUILTIN_FILTERS = {
+  scam: ['free nitro generator','discord nitro generator','token grabber','account stealer','mass dm tool','server nuker','raid bot','webhook spammer'],
+  hard: ['grabber','stealer','token logger','nuker','raid tool'],
+  medium: ['free nitro','nitro gift','claim reward','double your money','crypto giveaway'],
+  soft: ['dm me for nitro','click my bio','free giveaway link']
+};
 
 export default {
   name: Events.MessageCreate,
@@ -29,6 +36,9 @@ export default {
       if (message.author.bot || !message.guild) return;
 
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
+
+      const moderationBlocked = await enforceMessageAutoModeration(message, client);
+      if (moderationBlocked) return;
 
       const countingProcessed = await handleCountingGame(message, client);
       if (countingProcessed) {
@@ -43,6 +53,43 @@ export default {
     }
   }
 };
+
+async function enforceMessageAutoModeration(message, client) {
+  try {
+    const config = await getGuildConfig(client, message.guild.id);
+    const moderation = config?.autoModeration;
+    if (!moderation?.enabled || !message.content) return false;
+    if (message.member?.permissions?.has('ManageMessages') || message.member?.permissions?.has('Administrator')) return false;
+    const content = message.content.toLowerCase();
+    const custom = moderation.customKeywords || {};
+    let matched = null;
+    for (const category of ['scam', 'hard', 'medium', 'soft']) {
+      const terms = [...BUILTIN_FILTERS[category], ...(Array.isArray(custom[category]) ? custom[category] : [])];
+      if (terms.some(term => term && content.includes(String(term).toLowerCase()))) { matched = category; break; }
+    }
+    const key = `${message.guild.id}:${message.author.id}`;
+    const now = Date.now();
+    const recent = (moderationActivity.get(key) || []).filter(item => now - item.time < 7000);
+    const pingCount = message.mentions.users.size + message.mentions.roles.size + (message.mentions.everyone ? 5 : 0);
+    const repeatedText = recent.filter(item => item.content === content).length >= 2;
+    const rapidText = recent.length >= 6;
+    recent.push({ time: now, content });
+    moderationActivity.set(key, recent);
+    let reason = matched ? `${matched} keyword` : null;
+    if (!reason && moderation.spamPing !== false && pingCount >= 5) reason = 'spam ping';
+    if (!reason && moderation.spamText !== false && (repeatedText || rapidText)) reason = 'spam text';
+    if (!reason) return false;
+    await message.delete().catch(() => {});
+    if (config.logChannelId) {
+      const logChannel = message.guild.channels.cache.get(config.logChannelId);
+      if (logChannel?.isTextBased()) await logChannel.send({ content: `Auto moderation removed a message from <@${message.author.id}> in <#${message.channel.id}>. Reason: **${reason}**.` }).catch(() => {});
+    }
+    return true;
+  } catch (error) {
+    logger.error('Auto moderation check failed:', error);
+    return false;
+  }
+}
 
 async function handlePrefixCommand(message, client) {
   try {
