@@ -1065,32 +1065,29 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
                 <button class="save">Save autorole</button><p class="status"></p>
               </form>
               <div class="rr-example-wrap" style="margin-top:22px">
-                <div class="rr-example-heading">Autorole notification preview <span>LIVE DEMO</span></div>
-                <div class="rr-example-discord ar-chat-demo" style="min-height:250px;position:relative;overflow:hidden;padding-top:54px">
-                  <div class="ar-chat-topbar"><span>#</span> general <small>SERVER CHAT</small></div>
-                  <div class="ar-chat-history">
-                    <div class="rr-example-author">Alex <small>MEMBER</small> <time>2:14 PM</time></div>
-                    <div class="rr-example-description">Anyone playing tonight?</div>
-                    <div class="ar-join-system" id="ar-demo-join-line">NewMember joined the server.</div>
-                    <div class="rr-example-author" style="margin-top:13px">NewMember <small>MEMBER</small> <time>just now</time></div>
-                    <div class="rr-example-description">Hey everyone!</div>
-                  </div>
-                  <div class="ar-role-toast" id="ar-demo-notice">
-                    <div class="ar-toast-icon">A</div>
-                    <div><strong>Aegis</strong> <small>APP NOTIFICATION</small><div id="ar-demo-message">You got the <b>@Member</b> role!</div></div>
-                  </div>
+                <div class="rr-example-heading">Autorole notification preview <span>DESKTOP DEMO</span></div>
+                <div class="ar-pc-discord">
+                  <div class="ar-pc-servers"><div class="ar-pc-server active">T</div><div class="ar-pc-server">🎮</div><div class="ar-pc-server">🌐</div></div>
+                  <aside class="ar-pc-channels"><div class="ar-pc-server-name">The Lime Gang <span>⌄</span></div><div class="ar-pc-channel-group">TEXT CHANNELS <b>＋</b></div><div class="ar-pc-channel active">#　general</div><div class="ar-pc-channel">#　booster-chat</div><div class="ar-pc-channel">#　announcements</div><div class="ar-pc-user"><span class="ar-pc-user-avatar">n</span><span><b>newmember</b><small>Online</small></span></div></aside>
+                  <section class="ar-pc-main"><header class="ar-pc-header"><b>#　general</b><span>Welcome to the server!</span><i>⌕　☷</i></header>
+                    <div class="ar-pc-messages"><div class="ar-pc-message"><div class="ar-pc-avatar ar-avatar-alex">A</div><div><div class="ar-pc-author">Alex <small>Today at 2:14 PM</small></div><p>Anyone playing tonight?</p></div></div>
+                      <div class="ar-pc-join" id="ar-demo-join-line">newmember joined the server.</div>
+                      <div class="ar-pc-message"><div class="ar-pc-avatar ar-avatar-new">n</div><div><div class="ar-pc-author">newmember <small>Today at 2:15 PM</small></div><p id="ar-demo-typed">Hey everyone!</p></div></div></div>
+                    <div class="ar-pc-composer">＋　Message #general <i>🎁　GIF　😊</i></div>
+                  </section>
+                  <aside class="ar-pc-members"><b>ONLINE — 2</b><div><span class="ar-pc-dot"></span> Alex</div><div><span class="ar-pc-dot"></span> newmember</div><b>APPS — 1</b><div><img class="ar-aegis-avatar" src="${this.user?.displayAvatarURL?.({extension:'png',size:64})||''}" alt=""> Aegis</div></aside>
+                  <div class="ar-pc-toast" id="ar-demo-notice"><img class="ar-aegis-toast-avatar" src="${this.user?.displayAvatarURL?.({extension:'png',size:64})||''}" alt=""><div><strong>Aegis <small>APP</small></strong><p>You got the <b>@Member</b> role!</p></div><span>×</span></div>
                 </div>
                 <style>
-                  .ar-chat-demo{background:#111827;border:1px solid #26364d;border-radius:12px}
-                  .ar-chat-topbar{position:absolute;top:0;left:0;right:0;height:42px;padding:0 14px;display:flex;align-items:center;gap:8px;background:#172338;border-bottom:1px solid #293b55;font-weight:700}
-                  .ar-chat-topbar>span{font-size:22px;color:#8fa2bd}.ar-chat-topbar small{margin-left:auto;color:#7890ae;font-size:9px;letter-spacing:1px}
-                  .ar-chat-history{padding:8px 13px;color:#dce7f7}.ar-chat-history .rr-example-description{margin:5px 0;color:#c0ccdc}
-                  .ar-join-system{margin:15px 0 10px;padding:7px 9px;border-radius:6px;background:#1b2d43;color:#91b9e8;font-size:12px}
-                  .ar-role-toast{position:absolute;z-index:3;top:8px;left:12px;right:12px;display:flex;align-items:center;gap:10px;padding:11px 13px;background:#203b5c;border:1px solid #438fe0;border-radius:10px;box-shadow:0 8px 24px #0008;color:#f2f7ff;transform:translateY(-150%);opacity:0;transition:transform .65s cubic-bezier(.2,.85,.25,1),opacity .3s ease}
-                  .ar-role-toast.show{transform:translateY(0);opacity:1}.ar-toast-icon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#1765c1;font-weight:800}
-                  .ar-role-toast strong{font-size:12px}.ar-role-toast small{margin-left:6px;color:#9fcaff;font-size:9px;letter-spacing:.7px}.ar-role-toast #ar-demo-message{margin-top:4px;font-size:13px}.ar-role-toast b{color:#75b8ff}
+                  .ar-pc-discord{height:350px;display:grid;grid-template-columns:48px 178px minmax(0,1fr) 145px;position:relative;overflow:hidden;border:1px solid #27364c;border-radius:10px;background:#313338;color:#dbdee1;font:12px/1.4 Arial,sans-serif}
+                  .ar-pc-servers{background:#1e1f22;padding:10px 7px;display:flex;flex-direction:column;gap:9px}.ar-pc-server{width:33px;height:33px;border-radius:50%;background:#343b49;display:grid;place-items:center}.ar-pc-server.active{background:#1765c1;border-radius:11px}
+                  .ar-pc-channels{background:#2b2d31;position:relative;padding:12px 9px}.ar-pc-server-name{font-weight:700;font-size:13px;padding-bottom:18px;border-bottom:1px solid #202126}.ar-pc-server-name span{float:right}.ar-pc-channel-group{font-size:9px;color:#949ba4;margin:18px 0 7px}.ar-pc-channel-group b{float:right}.ar-pc-channel{padding:7px 6px;color:#b5bac1;border-radius:5px}.ar-pc-channel.active{background:#404249;color:white}.ar-pc-user{position:absolute;bottom:0;left:0;right:0;background:#232428;padding:9px;display:flex;align-items:center;gap:8px}.ar-pc-user-avatar{width:27px;height:27px;border-radius:50%;background:#2876bd;display:grid;place-items:center}.ar-pc-user small{display:block;color:#949ba4;font-size:9px}
+                  .ar-pc-main{min-width:0;display:flex;flex-direction:column;background:#313338}.ar-pc-header{height:43px;flex-shrink:0;border-bottom:1px solid #25262a;display:flex;align-items:center;padding:0 13px;gap:12px}.ar-pc-header span{color:#949ba4;font-size:10px}.ar-pc-header i{margin-left:auto;font-style:normal}.ar-pc-messages{padding:18px 14px;flex:1}.ar-pc-message{display:flex;gap:10px;margin-bottom:18px}.ar-pc-avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:white;flex-shrink:0}.ar-avatar-alex{background:#6c55a5}.ar-avatar-new{background:#2379bd}.ar-pc-author{font-weight:700;color:#f2f3f5}.ar-pc-author small{font-weight:400;color:#949ba4;margin-left:8px;font-size:9px}.ar-pc-message p{margin:4px 0;color:#dbdee1}.ar-pc-join{border-top:1px solid #3b3d44;padding-top:9px;margin:3px 0 14px;color:#949ba4;font-size:10px}.ar-pc-composer{margin:0 13px 13px;background:#383a40;border-radius:7px;padding:10px;color:#949ba4}.ar-pc-composer i{float:right;font-style:normal}
+                  .ar-pc-members{background:#2b2d31;padding:16px 9px;color:#b5bac1;font-size:10px}.ar-pc-members>b{display:block;color:#949ba4;font-size:9px;margin:5px 0 12px}.ar-pc-members>div{display:flex;align-items:center;gap:7px;margin:10px 0}.ar-pc-dot{width:8px;height:8px;background:#23a559;border-radius:50%}.ar-aegis-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover}
+                  .ar-pc-toast{position:absolute;z-index:5;top:9px;left:241px;right:155px;display:flex;align-items:center;gap:10px;padding:10px 12px;background:#202f43;border:1px solid #3988d5;border-radius:8px;box-shadow:0 8px 22px #0009;transform:translateY(-150%);opacity:0;transition:transform .65s cubic-bezier(.2,.85,.25,1),opacity .3s ease;color:#f2f3f5}.ar-pc-toast.show{transform:translateY(0);opacity:1}.ar-aegis-toast-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover}.ar-pc-toast strong{font-size:12px}.ar-pc-toast small{font-size:8px;color:#9fcaff;margin-left:5px}.ar-pc-toast p{margin:3px 0;font-size:11px}.ar-pc-toast p b{color:#75b8ff}.ar-pc-toast>span{margin-left:auto;color:#aab4c2}
+                  @media(max-width:650px){.ar-pc-discord{grid-template-columns:38px 115px minmax(0,1fr);height:330px}.ar-pc-servers{padding:8px 3px}.ar-pc-server{width:30px;height:30px}.ar-pc-members{display:none}.ar-pc-toast{left:160px;right:10px}.ar-pc-header span{display:none}}
                 </style>
-                <p class="muted">Preview of the welcome flow: a member joins, Aegis assigns the selected autorole, then shows this notification.</p>
+                <p class="muted">Desktop Discord-style preview: newmember joins, sends a message, and Aegis shows the assigned-role notification using its real bot avatar.</p>
               </div>
             </div>
           </div>
@@ -1132,7 +1129,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
             }})();
           })();
           const arNotice=document.getElementById('ar-demo-notice');
-          if(arNotice){const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));const replayAutorole=async()=>{const line=document.getElementById('ar-demo-join-line');arNotice.classList.remove('show');line.textContent='NewMember joined the server.';await pause(1500);arNotice.classList.add('show');await pause(4200);arNotice.classList.remove('show');};replayAutorole();setInterval(replayAutorole,7000);}
+          if(arNotice){const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));const replayAutorole=async()=>{arNotice.classList.remove('show');const line=document.getElementById('ar-demo-join-line');line.textContent='newmember joined the server.';await pause(1500);arNotice.classList.add('show');await pause(4200);arNotice.classList.remove('show');};replayAutorole();setInterval(replayAutorole,8000);}
           const rrForm=document.getElementById('rr-setup-form');
           if(rrForm)rrForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('rr-status'),button=rrForm.querySelector('button[type=submit]'),roleIds=Array.from(document.querySelectorAll('#rr-roles input:checked')).map(x=>x.value);if(roleIds.length<1||roleIds.length>5){status.textContent='Choose between 1 and 5 roles.';return;}button.disabled=true;status.textContent='Publishing panel…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/reaction-roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channelId:val('rr-channel'),title:val('rr-title'),description:val('rr-description'),roleIds})});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Could not create panel.');status.innerHTML='Panel published! <a href="'+j.url+'" target="_blank" rel="noopener">Open message</a>';rrForm.reset();}catch(err){status.textContent=err.message;}finally{button.disabled=false;}});
           document.querySelectorAll('form[data-section]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
