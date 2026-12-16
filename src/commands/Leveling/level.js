@@ -7,7 +7,7 @@ import {
     AttachmentBuilder,
 } from 'discord.js';
 
-import { createCanvas, loadImage } from 'canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { createEmbed } from '../../utils/embeds.js';
 import {
     getLevelingConfig,
@@ -141,7 +141,7 @@ async function createLevelCard(user, userData) {
         ctx.fill();
     }
 
-    return new AttachmentBuilder(canvas.toBuffer('image/png'), {
+    return new AttachmentBuilder(await canvas.encode('png'), {
         name: 'level-profile.png',
     });
 }
