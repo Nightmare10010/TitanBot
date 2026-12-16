@@ -1147,7 +1147,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
               await pause(2600);notice.classList.remove('show');await pause(700);
               aegisLine.classList.remove('show');await pause(850);
             };
-            replay();setInterval(replay,8500);
+            replay();
             }
           }
           const rrForm=document.getElementById('rr-setup-form');
