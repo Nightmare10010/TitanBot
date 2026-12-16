@@ -1,5 +1,6 @@
 // xpSystem.js
 
+import { EmbedBuilder } from 'discord.js';
 import { logger } from '../../utils/logger.js';
 import { getLevelingConfig, getXpForLevel, getUserLevelData, saveUserLevelData } from './leveling.js';
 import { logEvent, EVENT_TYPES } from '../loggingService.js';
