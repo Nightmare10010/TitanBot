@@ -1,7 +1,7 @@
 import axios from 'axios';
 import crypto from 'node:crypto';
 import 'dotenv/config';
-import { Client, Collection, GatewayIntentBits } from 'discord.js';
+import { Client, Collection, GatewayIntentBits, ActionRowBuilder, StringSelectMenuBuilder, EmbedBuilder, PermissionFlagsBits, ChannelType } from 'discord.js';
 import { REST } from '@discordjs/rest';
 import express from 'express';
 import cron from 'node-cron';
@@ -19,6 +19,7 @@ import { initializeMusic } from './services/music/riffySetup.js';
 import { shutdownMusic } from './services/music/playerHandler.js';
 import pkg from '../package.json' with { type: 'json' };
 import { EXPECTED_SCHEMA_VERSION, EXPECTED_SCHEMA_LABEL } from './config/database/schemaVersion.js';
+import { createReactionRoleMessage, getAllReactionRoleMessages } from './services/reactionRoleService.js';
 
 const OAUTH_STATE_TTL = 10 * 60;
 const OAUTH_SESSION_TTL = 7 * 24 * 60 * 60;
@@ -805,6 +806,43 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
       }catch(error){console.error('Aegis settings save error:',error.message);return res.status(500).json({error:'Could not save settings.'});}
     });
 
+    app.post('/dashboard/server/:guildId/reaction-roles', express.json({limit:'16kb'}), async (req,res)=>{
+      let postedMessage=null;
+      try{
+        const cookie=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('aegis_session='));
+        if(!cookie)return res.status(401).json({error:'Please log in again.'});
+        const sid=cookie.split('=').slice(1).join('=').trim(),gid=req.params.guildId;
+        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
+        if(!this.db||!this.db.isAvailable())return res.status(503).json({error:'Dashboard unavailable.'});
+        const session=await this.db.get(`auth:session:${sid}`);
+        if(!session?.token||!session?.user)return res.status(401).json({error:'Please log in again.'});
+        const key=crypto.scryptSync(process.env.SESSION_SECRET,'aegis-oauth-v1',32);
+        const decipher=crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(session.token.iv,'hex'));
+        decipher.setAuthTag(Buffer.from(session.token.tag,'hex'));
+        const token=Buffer.concat([decipher.update(Buffer.from(session.token.data,'hex')),decipher.final()]).toString('utf8');
+        const list=await axios.get('https://discord.com/api/users/@me/guilds',{headers:{Authorization:`Bearer ${token}`}});
+        const allowed=list.data.some(g=>{if(g.id!==gid)return false;const p=BigInt(g.permissions);return (p&0x20n)===0x20n||(p&0x8n)===0x8n;});
+        if(!allowed)return res.status(403).json({error:'You cannot manage this server.'});
+        const guild=this.guilds.cache.get(gid),bot=guild?.members?.me;
+        if(!guild||!bot)return res.status(404).json({error:'Aegis is not available in this server.'});
+        if(!bot.permissions.has(PermissionFlagsBits.ManageRoles)||!bot.permissions.has(PermissionFlagsBits.SendMessages))return res.status(403).json({error:'Aegis needs Manage Roles and Send Messages permissions.'});
+        const b=req.body||{},channel=guild.channels.cache.get(String(b.channelId||'')),title=String(b.title||'').trim().slice(0,256),description=String(b.description||'').trim().slice(0,4000);
+        const ids=Array.isArray(b.roleIds)?[...new Set(b.roleIds.map(String))]:[];
+        if(!channel||![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(channel.type))return res.status(400).json({error:'Choose a valid text channel.'});
+        if(!title||!description)return res.status(400).json({error:'Add a title and description.'});
+        if(ids.length<1||ids.length>5)return res.status(400).json({error:'Choose between 1 and 5 roles.'});
+        if(!channel.permissionsFor(bot)?.has(PermissionFlagsBits.SendMessages))return res.status(403).json({error:'Aegis cannot send messages in that channel.'});
+        if((await getAllReactionRoleMessages(this,gid)).length>=5)return res.status(400).json({error:'This server already has the maximum of 5 panels.'});
+        const selected=[];
+        for(const id of ids){const role=guild.roles.cache.get(id);if(!role||role.id===gid||role.managed||role.position>=bot.roles.highest.position||role.permissions.has(PermissionFlagsBits.Administrator)||role.permissions.has(PermissionFlagsBits.ManageGuild)||role.permissions.has(PermissionFlagsBits.ManageRoles))return res.status(400).json({error:'One selected role is unavailable or too powerful for Aegis to assign.'});selected.push(role);}
+        const row=new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('reaction_roles').setPlaceholder('Select your roles').setMinValues(0).setMaxValues(selected.length).addOptions(selected.map(role=>({label:role.name.slice(0,100),description:(`Add or remove ${role.name}`).slice(0,100),value:role.id,emoji:'🎭'}))));
+        const embed=new EmbedBuilder().setTitle(title).setDescription(description).setColor(0x2589ee).addFields({name:'Available Roles',value:selected.map(role=>`• ${role}`).join('\n')}).setFooter({text:'Select roles from the dropdown menu below'});
+        postedMessage=await channel.send({embeds:[embed],components:[row]});
+        await createReactionRoleMessage(this,gid,channel.id,postedMessage.id,selected.map(role=>role.id));
+        return res.json({success:true,url:postedMessage.url});
+      }catch(error){console.error('Reaction role dashboard setup error:',error.message);if(postedMessage)await postedMessage.delete().catch(()=>{});return res.status(500).json({error:'Could not create the reaction-role panel. Check Aegis permissions and try again.'});}
+    });
+
     app.get('/dashboard/server/:guildId', async (req, res) => {
       try {
         const cookies = (req.headers.cookie || '').split(';');
@@ -943,12 +981,18 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           <p class="muted">Configure self-assignable roles and automatic roles for new members.</p>
           <div class="two">
             <div class="field"><div class="stat-value">Reaction Roles</div>
-              <p class="muted">Create a panel in a channel, then manage or remove existing panels.</p>
-              <p><strong>Setup:</strong> <code>/reactroles setup</code></p>
-              <p><strong>Dashboard:</strong> <code>/reactroles dashboard</code></p>
-              <p class="muted">Use the in-Discord panel dashboard to manage or delete a panel.</p>
+              <p class="muted">Create and publish a reaction-role panel directly from this dashboard.</p>
+              <form id="rr-setup-form">
+                <div class="field"><label>Post panel in</label><select id="rr-channel" required>${channels.filter(x=>[ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(botGuild.channels.cache.get(x.id)?.type)).map(x=>'<option value="'+escapeHtml(x.id)+'">#'+escapeHtml(x.name)+'</option>').join('')}</select></div>
+                <div class="field"><label>Panel title</label><input id="rr-title" type="text" maxlength="256" required placeholder="Choose your roles"></div>
+                <div class="field"><label>Description</label><textarea id="rr-description" maxlength="4000" required placeholder="Select the roles you want from the menu below."></textarea></div>
+                <div class="field"><label>Selectable roles (1–5)</label><select id="rr-roles" multiple size="7" required style="min-height:150px">${roles.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join('')}</select><p class="muted">Hold Ctrl to select multiple. Aegis cannot assign roles above its highest role or roles with powerful permissions.</p></div>
+                <button class="save" type="submit">Publish reaction-role panel</button><p class="status" id="rr-status"></p>
+              </form>
+              <hr style="border-color:#203b60;margin:24px 0">
+              <p class="muted">Manage or delete existing panels with <code>/reactroles dashboard</code>.</p>
             </div>
-            <div class="field"><div class="stat-value">Autorole</div>
+            <div class="stat-value">Autorole</div>
               <p class="muted">Choose one or more safe roles to assign when someone joins.</p>
               <form data-section="roles">
                 <label class="check"><input id="ar-enabled" type="checkbox" ${welcomeConfig.roleIds?.length?'checked':''}> Enable autorole</label>
@@ -978,7 +1022,9 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
             wireUpload('botavatar','avatar-name','avatar-preview');wireUpload('botbanner','banner-name','banner-preview');
             profileForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('profile-status'),save=document.getElementById('profile-save');status.textContent='Saving…';save.disabled=true;const readFile=input=>new Promise((resolve,reject)=>{const file=input.files[0];if(!file)return resolve(undefined);if(file.size>7*1024*1024)return reject(new Error('Each image must be under 7 MB.'));const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read the selected image.'));reader.readAsDataURL(file);});try{const data={nickname:document.getElementById('botnickname').value};const avatar=await readFile(document.getElementById('botavatar'));const banner=await readFile(document.getElementById('botbanner'));if(avatar!==undefined)data.avatar=avatar;if(banner!==undefined)data.banner=banner;const response=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||'Could not save profile.');status.textContent='Bot profile saved for this server!';}catch(error){status.textContent=error.message;}finally{save.disabled=false;}});
           }
-          document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
+          const rrForm=document.getElementById('rr-setup-form');
+          if(rrForm)rrForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('rr-status'),button=rrForm.querySelector('button[type=submit]'),roleIds=Array.from(document.getElementById('rr-roles').selectedOptions).map(x=>x.value);if(roleIds.length<1||roleIds.length>5){status.textContent='Choose between 1 and 5 roles.';return;}button.disabled=true;status.textContent='Publishing panel…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/reaction-roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channelId:val('rr-channel'),title:val('rr-title'),description:val('rr-description'),roleIds})});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Could not create panel.');status.innerHTML='Panel published! <a href="'+j.url+'" target="_blank" rel="noopener">Open message</a>';rrForm.reset();}catch(err){status.textContent=err.message;}finally{button.disabled=false;}});
+          document.querySelectorAll('form[data-section]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
           if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
           else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
           else if(section==='roles')data={section,enabled:on('ar-enabled'),roleIds:Array.from(document.getElementById('autoroles').selectedOptions).map(x=>x.value),delay:val('ar-delay')};\n          else data={section,enabled:on('am-enabled'),scam:val('am-scam'),hard:val('am-hard'),medium:val('am-medium'),soft:val('am-soft'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
