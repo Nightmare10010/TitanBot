@@ -94,6 +94,8 @@ async function enforceMessageAutoModeration(message, client) {
 async function handlePrefixCommand(message, client) {
   try {
     const guildConfig = await getGuildConfig(client, message.guild.id);
+    const mode = ['slash','prefix','both'].includes(guildConfig?.commandMode) ? guildConfig.commandMode : 'both';
+    if (mode === 'slash') return;
     const prefix = guildConfig?.prefix || getCommandPrefix();
     const parsed = parsePrefixCommand(message.content, prefix);
     
