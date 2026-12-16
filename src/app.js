@@ -782,7 +782,14 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         const permitted=list.data.some(g=>{if(g.id!==gid)return false;const p=BigInt(g.permissions);return (p&0x20n)===0x20n||(p&0x8n)===0x8n;});
         if(!permitted)return res.status(403).json({error:'You cannot manage this server.'});
         const b=req.body||{}, str=(v,n=1000)=>typeof v==='string'?v.trim().slice(0,n):'';
-        if(b.section==='leveling'){
+        if(b.section==='commands'){
+          const cfg=await getGuildConfig(this,gid);
+          const mode=['slash','prefix','both'].includes(b.commandMode)?b.commandMode:'both';
+          const prefix=str(b.prefix,5);
+          if(!prefix||/\\s/.test(prefix))return res.status(400).json({error:'Choose a prefix without spaces (1–5 characters).'});
+          cfg.commandMode=mode;cfg.prefix=prefix;
+          const {setGuildConfig}=await import('./services/config/guildConfig.js');await setGuildConfig(this,gid,cfg);
+        }else if(b.section==='leveling'){
           const cfg=await getGuildConfig(this,gid), old=cfg.leveling||{}, min=Math.max(1,Math.min(1000,Number(b.minXp)||15)),max=Math.max(min,Math.min(1000,Number(b.maxXp)||25));
           cfg.leveling={...old,enabled:b.enabled===true,xpRange:{min,max},xpPerMessage:{min,max},xpCooldown:Math.max(0,Math.min(3600,Number(b.cooldown)||0)),announceLevelUp:b.announce===true,levelUpMessage:str(b.levelUpMessage)||'{user} has leveled up to level {level}!',levelUpChannel:str(b.levelUpChannel,30)||null};
           const {setGuildConfig}=await import('./services/config/guildConfig.js');await setGuildConfig(this,gid,cfg);
@@ -994,6 +1001,13 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
                 <div class="field"><label>Bot banner</label><input class="upload-input" id="botbanner" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><label class="upload-card" for="botbanner"><span class="upload-icon">↑</span><span class="upload-copy"><strong>Choose banner</strong><small>PNG, JPG, GIF or WebP · max 7 MB</small></span><img class="upload-preview" id="banner-preview" alt=""><span class="upload-name" id="banner-name">No file</span></label></div></div>
                 <p class="muted">These changes affect Aegis only in this server, not its global profile or your server's icon and banner. Leave an image empty to keep it unchanged.</p><button class="save profile-save" id="profile-save" type="submit">Save appearance</button><p class="status" id="profile-status"></p></form>`:`<p class="muted">Bot appearance can only be changed by this server’s owner.</p>`}
             </div>
+            <div class="general-profile command-preferences"><div class="general-profile-heading"><div><span class="general-eyebrow">COMMANDS</span><h3>Command usage</h3><p class="muted">Choose how members run Aegis commands in this server.</p></div><span class="general-icon">⌘</span></div>
+              <form data-section="commands">
+                <div class="field"><label>Command mode</label><select id="command-mode"><option value="both" ${(guildConfig.commandMode||'both')==='both'?'selected':''}>Both slash and prefix</option><option value="slash" ${guildConfig.commandMode==='slash'?'selected':''}>Slash commands only</option><option value="prefix" ${guildConfig.commandMode==='prefix'?'selected':''}>Prefix commands only</option></select></div>
+                <div class="field"><label>Message prefix</label><input id="command-prefix" type="text" maxlength="5" value="${escapeHtml(guildConfig.prefix||'!')}" placeholder="!"><p class="muted">Example: !help</p></div>
+                <button class="save">Save command settings</button><p class="status"></p>
+              </form>
+            </div>
           </section>
           <section class="section" id="levels"><h2>Leveling</h2><form data-section="leveling">
           <label class="check"><input id="lev-enabled" type="checkbox" ${level.enabled?'checked':''}> Enable leveling</label>
@@ -1092,7 +1106,8 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           const rrForm=document.getElementById('rr-setup-form');
           if(rrForm)rrForm.addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('rr-status'),button=rrForm.querySelector('button[type=submit]'),roleIds=Array.from(document.querySelectorAll('#rr-roles input:checked')).map(x=>x.value);if(roleIds.length<1||roleIds.length>5){status.textContent='Choose between 1 and 5 roles.';return;}button.disabled=true;status.textContent='Publishing panel…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/reaction-roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channelId:val('rr-channel'),title:val('rr-title'),description:val('rr-description'),roleIds})});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Could not create panel.');status.innerHTML='Panel published! <a href="'+j.url+'" target="_blank" rel="noopener">Open message</a>';rrForm.reset();}catch(err){status.textContent=err.message;}finally{button.disabled=false;}});
           document.querySelectorAll('form[data-section]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const s=form.querySelector('.status'),section=form.dataset.section;let data;
-          if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
+          if(section==='commands')data={section,commandMode:val('command-mode'),prefix:val('command-prefix')};
+          else if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
           else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
           else if(section==='roles')data={section,enabled:on('ar-enabled'),roleIds:Array.from(document.querySelectorAll('#autoroles input:checked')).map(x=>x.value),delay:val('ar-delay')};\n          else data={section,enabled:on('am-enabled'),scam:val('am-scam'),hard:val('am-hard'),medium:val('am-medium'),soft:val('am-soft'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
           s.textContent='Saving…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Save failed');s.textContent='Saved successfully.';}catch(err){s.textContent=err.message;}}));
