@@ -132,6 +132,41 @@ async function sendLevelUpAnnouncement(guild, member, levelData, config) {
       .replace(/{xp}/g, levelData.xp)
       .replace(/{xpNeeded}/g, getXpForLevel(levelData.level + 1));
 
+    const levelUpImage = 'https://media.discordapp.net/attachments/1574206122175238244/1582736247464534036/Duck-ai-image-2026-12-16-12-28.jpeg?ex=6b23d57f&is=6b2283ff&hm=d28da750a824fb5691cd27a73d7e8f8d34b97d505a16f9e7393b91532502651d&format=webp&width=1280&height=720';
+
+    const imageEmbed = new EmbedBuilder()
+      .setImage(levelUpImage);
+
+    await levelUpChannel.send({
+      content: message,
+      embeds: [imageEmbed]
+    });
+
+  } catch (error) {
+    logger.error('Error sending level up announcement:', error);
+  }
+}
+  try {
+    const levelUpChannel = config.levelUpChannel
+      ? guild.channels.cache.get(config.levelUpChannel)
+      : guild.systemChannel;
+
+    if (!levelUpChannel || !levelUpChannel.isTextBased()) {
+      return;
+    }
+
+    const permissions = levelUpChannel.permissionsFor(guild.members.me);
+    if (!permissions || !permissions.has(['SendMessages', 'EmbedLinks'])) {
+      logger.warn(`Missing permissions to send levelup message in ${levelUpChannel.id}`);
+      return;
+    }
+
+    const message = config.levelUpMessage
+      .replace(/{user}/g, member.toString())
+      .replace(/{level}/g, levelData.level)
+      .replace(/{xp}/g, levelData.xp)
+      .replace(/{xpNeeded}/g, getXpForLevel(levelData.level + 1));
+
     await levelUpChannel.send(message).catch(error => {
       logger.error(`Failed to send level up message in channel ${levelUpChannel.id}:`, error);
     });
