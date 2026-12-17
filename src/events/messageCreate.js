@@ -204,6 +204,7 @@ async function handleCountingGame(message, client) {
 
     const content = message.content.trim();
     const validCount = isValidCountingMessage(content, config);
+    // Only the next decimal integer is accepted; consecutive turns by one user are forbidden.
     const invalidAttempt = !validCount || message.author.id === config.lastUserId;
 
     if (invalidAttempt) {
