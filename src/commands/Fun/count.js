@@ -7,8 +7,6 @@ import {
   disableCountingGame,
   resetCountingGame,
   buildCountingLeaderboard,
-  getCountingSystemChoices,
-  getCountingSystemLabel,
   getExpectedCountValue,
 } from '../../services/countingGameService.js';
 import { logger } from '../../utils/logger.js';
@@ -31,33 +29,6 @@ export default {
             .setRequired(true)
             .addChannelTypes(ChannelType.GuildText),
         )
-        .addStringOption((option) =>
-          option
-            .setName('system')
-            .setDescription('The counting system to use')
-            .setRequired(true)
-            .addChoices(...getCountingSystemChoices()),
-        ),
-    )
-    .addSubcommand((subcommand) =>
-      subcommand.setName('disable').setDescription('Disable the counting game for this server'),
-    )
-    .addSubcommand((subcommand) =>
-      subcommand.setName('status').setDescription('View current counting game status'),
-    )
-    .addSubcommand((subcommand) =>
-      subcommand
-        .setName('reset')
-        .setDescription('Reset the current counting sequence')
-        .addIntegerOption((option) =>
-          option
-            .setName('start')
-            .setDescription('The number to start at after reset')
-            .setMinValue(1),
-        ),
-    )
-    .addSubcommand((subcommand) =>
-      subcommand.setName('leaderboard').setDescription('Show the counting game leaderboard'),
     ),
   category: 'Fun',
 
@@ -79,7 +50,6 @@ export default {
 
       if (subcommand === 'setup') {
         const channel = interaction.options.getChannel('channel');
-        const system = interaction.options.getString('system');
         if (!channel || channel.type !== ChannelType.GuildText) {
           return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please choose a text channel for the counting game.' });
         }
@@ -88,12 +58,12 @@ export default {
           return await replyUserError(interaction, { type: ErrorTypes.UNKNOWN, message: `This server already has an active counting channel configured: <#${config.channelId}>. Disable the current counting game first, or use that existing channel.` });
         }
 
-        await activateCountingGame(interaction.client, guildId, channel.id, system);
+        await activateCountingGame(interaction.client, guildId, channel.id);
         return await InteractionHelper.safeEditReply(interaction, {
           embeds: [
             successEmbed(
               'Counting Game Enabled',
-              `The counting game is now active in ${channel} using the **${getCountingSystemLabel(system)}** system. Players must count up from **1** and may not post two numbers in a row.`,
+              `The counting game is now active in ${channel} Players must count up from **1** and may not post two numbers in a row.`,
             ),
           ],
         });
@@ -116,7 +86,6 @@ export default {
         const fields = [
           { name: 'Enabled', value: config.enabled ? 'Yes' : 'No', inline: true },
           { name: 'Channel', value: config.channelId ? `<#${config.channelId}>` : 'Not configured', inline: true },
-          { name: 'System', value: getCountingSystemLabel(config.system), inline: true },
           { name: 'Next count', value: getExpectedCountValue(config), inline: true },
           { name: 'Current streak', value: `${config.currentStreak}`, inline: true },
           { name: 'Best streak', value: `${config.bestStreak || 0}`, inline: true },
