@@ -28,7 +28,7 @@ export default {
             .setDescription('The channel where counting will take place')
             .setRequired(true)
             .addChannelTypes(ChannelType.GuildText),
-        )
+        ),
     ),
   category: 'Fun',
 
@@ -63,7 +63,7 @@ export default {
           embeds: [
             successEmbed(
               'Counting Game Enabled',
-              `The counting game is now active in ${channel} Players must count up from **1** and may not post two numbers in a row.`,
+              `The counting game is now active in ${channel}. Count upward from **1**. Each person can post only once in a row, and non-number messages are deleted.`,
             ),
           ],
         });
