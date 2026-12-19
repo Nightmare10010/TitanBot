@@ -728,7 +728,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         const cookie=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('aegis_session='));
         if(!cookie)return res.status(401).json({error:'Please log in again.'});
         const sid=cookie.split('=').slice(1).join('=').trim(), gid=req.params.guildId;
-        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
+        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
         if(!this.db||!this.db.isAvailable())return res.status(503).json({error:'Dashboard unavailable.'});
         const session=await this.db.get(`auth:session:${sid}`);
         if(!session?.token||!session?.user)return res.status(401).json({error:'Please log in again.'});
@@ -769,7 +769,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         const cookie=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('aegis_session='));
         if(!cookie)return res.status(401).json({error:'Please log in again.'});
         const sid=cookie.split('=').slice(1).join('=').trim(), gid=req.params.guildId;
-        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
+        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
         if(!this.db||!this.db.isAvailable())return res.status(503).json({error:'Dashboard unavailable.'});
         const session=await this.db.get(`auth:session:${sid}`);
         if(!session?.token||!session?.user)return res.status(401).json({error:'Please log in again.'});
@@ -797,7 +797,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           if(!ok)return res.status(500).json({error:'Could not save greetings.'});
         }else if(b.section==='roles'){
           const old=await getWelcomeConfig(this,gid);
-          const selected=Array.isArray(b.roleIds)?[...new Set(b.roleIds.map(x=>str(x,30)).filter(x=>/^\\d{17,20}$/.test(x)))].slice(0,10):[];
+          const selected=Array.isArray(b.roleIds)?[...new Set(b.roleIds.map(x=>str(x,30)).filter(x=>/^\d{17,20}$/.test(x)))].slice(0,10):[];
           const guild=this.guilds.cache.get(gid), botTop=guild?.members?.me?.roles?.highest?.position??-1;
           for(const roleId of selected){const role=guild?.roles?.cache?.get(roleId);if(!role||role.managed||role.position>=botTop||role.permissions.has('Administrator')||role.permissions.has('ManageRoles')||role.permissions.has('ManageGuild'))return res.status(400).json({error:'A selected role is unavailable or too powerful for autorole.'});}
           const ok=await saveWelcomeConfig(this,gid,{...old,roleIds:b.enabled===true?selected:[],autoRoleDelay:Math.max(0,Math.min(300,Number(b.delay)||0))});
@@ -819,7 +819,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
         const cookie=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('aegis_session='));
         if(!cookie)return res.status(401).json({error:'Please log in again.'});
         const sid=cookie.split('=').slice(1).join('=').trim(),gid=req.params.guildId;
-        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
+        if(!/^[a-f0-9]{64}$/i.test(sid)||!/^\d{17,20}$/.test(gid))return res.status(400).json({error:'Invalid request.'});
         if(!this.db||!this.db.isAvailable())return res.status(503).json({error:'Dashboard unavailable.'});
         const session=await this.db.get(`auth:session:${sid}`);
         if(!session?.token||!session?.user)return res.status(401).json({error:'Please log in again.'});
