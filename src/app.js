@@ -804,8 +804,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           if(!ok)return res.status(500).json({error:'Could not save autorole.'});
         }else if(b.section==='moderation'){
           const cfg=await getGuildConfig(this,gid);
-          const parseWords=value=>[...new Set(String(value||'').split(/\r?\n/).map(x=>x.trim().toLowerCase()).filter(x=>x&&x.length<=80).slice(0,200))];
-          cfg.autoModeration={enabled:b.enabled===true,spamPing:b.spamPing===true,spamText:b.spamText===true,customKeywords:{scam:parseWords(b.scam),hard:parseWords(b.hard),medium:parseWords(b.medium),soft:parseWords(b.soft)}};
+          cfg.autoModeration={enabled:b.enabled===true,scamNuker:b.scamNuker===true,spamPing:b.spamPing===true,spamText:b.spamText===true};
           cfg.logChannelId=str(b.logChannel,30)||null;
           const {setGuildConfig}=await import('./services/config/guildConfig.js');await setGuildConfig(this,gid,cfg);
         }else return res.status(400).json({error:'Unknown settings section.'});
@@ -1094,11 +1093,11 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           </div>
           </section>\n          <section class="section" id="moderation"><h2>Auto Moderation</h2><form data-section="moderation">
           <label class="check"><input id="am-enabled" type="checkbox" ${guildConfig.autoModeration?.enabled?'checked':''}> Enable message auto moderation</label>
-          <p class="muted">Built-in filters and your custom keyword lists work together.</p>
-          <div class="field"><label>Scam / nuker words — custom additions</label><textarea id="am-scam" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.scam||[]).join('\n'))}</textarea></div>
-          <div class="field"><label>Hard keywords — custom additions</label><textarea id="am-hard" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.hard||[]).join('\n'))}</textarea></div>
-          <div class="field"><label>Medium keywords — custom additions</label><textarea id="am-medium" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.medium||[]).join('\n'))}</textarea></div>
-          <div class="field"><label>Soft keywords — custom additions</label><textarea id="am-soft" placeholder="One keyword or phrase per line">${escapeHtml((guildConfig.autoModeration?.customKeywords?.soft||[]).join('\n'))}</textarea></div>
+          <div class="general-card" style="margin:14px 0;padding:17px">
+            <h3 style="margin:0 0 7px">Scam &amp; nuker detection</h3>
+            <p class="muted">Turn this rule on and Aegis automatically checks messages against its built-in scam and server-abuse detection signatures. No manual word lists needed. The signature pack is maintained internally and improves with bot updates.</p>
+            <label class="check"><input id="am-scam-nuker" type="checkbox" ${guildConfig.autoModeration?.scamNuker!==false?'checked':''}> Enable scam &amp; nuker detection</label>
+          </div>
           <h3>Spam protection</h3><label class="check"><input id="am-pings" type="checkbox" ${guildConfig.autoModeration?.spamPing!==false?'checked':''}> Block spam pings</label>
           <label class="check"><input id="am-text" type="checkbox" ${guildConfig.autoModeration?.spamText!==false?'checked':''}> Block repeated spam text</label>
           <div class="field"><label>Moderation log channel</label><select id="logchannel">${opts(channels,guildConfig.logChannelId,'No channel')}</select></div>
@@ -1163,7 +1162,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           else if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
           else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
           else if(section==='roles')data={section,enabled:on('ar-enabled'),roleIds:Array.from(document.querySelectorAll('#autoroles input:checked')).map(x=>x.value),delay:val('ar-delay')};
-          else data={section,enabled:on('am-enabled'),scam:val('am-scam'),hard:val('am-hard'),medium:val('am-medium'),soft:val('am-soft'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
+          else data={section,enabled:on('am-enabled'),scamNuker:on('am-scam-nuker'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
           s.textContent='Saving…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Save failed');s.textContent='Saved successfully.';}catch(err){s.textContent=err.message;}}));
           </script></body></html>`);
       } catch (error) {
