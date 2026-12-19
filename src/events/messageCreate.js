@@ -22,12 +22,17 @@ import {
 const MESSAGE_XP_RATE_LIMIT_ATTEMPTS = 12;
 const MESSAGE_XP_RATE_LIMIT_WINDOW_MS = 10000;
 const moderationActivity = new Map();
-const BUILTIN_FILTERS = {
-  scam: ['free nitro generator','discord nitro generator','token grabber','account stealer','mass dm tool','server nuker','raid bot','webhook spammer'],
-  hard: ['grabber','stealer','token logger','nuker','raid tool'],
-  medium: ['free nitro','nitro gift','claim reward','double your money','crypto giveaway'],
-  soft: ['dm me for nitro','click my bio','free giveaway link']
-};
+// Defensive signatures for common scam lures and server-abuse promotion.
+// This is a maintained detection list, not a guide to carrying out abuse.
+const SCAM_NUKER_SIGNATURES = [
+  'free nitro generator','discord nitro generator','claim your nitro','nitro gift',
+  'token grabber','account stealer','token logger','steal discord token',
+  'mass dm tool','server nuker','server raider','raid bot','webhook spammer',
+  'destroy server','delete all channels','mass channel delete','mass role delete',
+  'ban all members','kick all members','mass ban','mass kick',
+  'double your money','crypto giveaway','claim reward','free giveaway link',
+  'verify your account to claim','gift inventory','limited nitro drop'
+];
 
 export default {
   name: Events.MessageCreate,
@@ -61,11 +66,10 @@ async function enforceMessageAutoModeration(message, client) {
     if (!moderation?.enabled || !message.content) return false;
     if (message.member?.permissions?.has('ManageMessages') || message.member?.permissions?.has('Administrator')) return false;
     const content = message.content.toLowerCase();
-    const custom = moderation.customKeywords || {};
     let matched = null;
-    for (const category of ['scam', 'hard', 'medium', 'soft']) {
-      const terms = [...BUILTIN_FILTERS[category], ...(Array.isArray(custom[category]) ? custom[category] : [])];
-      if (terms.some(term => term && content.includes(String(term).toLowerCase()))) { matched = category; break; }
+    if (moderation.scamNuker !== false &&
+        SCAM_NUKER_SIGNATURES.some(signature => content.includes(signature))) {
+      matched = 'scam / nuker';
     }
     const key = `${message.guild.id}:${message.author.id}`;
     const now = Date.now();
