@@ -804,7 +804,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           if(!ok)return res.status(500).json({error:'Could not save autorole.'});
         }else if(b.section==='moderation'){
           const cfg=await getGuildConfig(this,gid);
-          cfg.autoModeration={enabled:b.enabled===true,scamNuker:b.scamNuker===true,spamPing:b.spamPing===true,spamText:b.spamText===true};
+          cfg.autoModeration={enabled:b.enabled===true,scamNuker:b.scamNuker===true,hardKeywords:b.hardKeywords===true,spamPing:b.spamPing===true,spamText:b.spamText===true};
           cfg.logChannelId=str(b.logChannel,30)||null;
           const {setGuildConfig}=await import('./services/config/guildConfig.js');await setGuildConfig(this,gid,cfg);
         }else return res.status(400).json({error:'Unknown settings section.'});
@@ -978,7 +978,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           .profile-save{min-width:170px}.profile-save:disabled{opacity:.65;cursor:wait}
           @media(max-width:680px){.layout{grid-template-columns:1fr}nav{display:grid;grid-template-columns:1fr 1fr}.two,.upload-grid{grid-template-columns:1fr}}
           </style></head><body><main><a href="/dashboard">← All servers</a><h1>${escapeHtml(selectedGuild.name)}</h1><p class="muted">Manage Aegis features for this server.</p>
-          <div class="layout"><nav><button class="nav active" data-tab="overview">Overview</button><button class="nav" data-tab="levels">Levels</button><button class="nav" data-tab="greetings">Greetings</button><button class="nav" data-tab="moderation">Moderation</button><button class="nav" data-tab="roles">Role Management</button></nav>
+          <div class="layout"><nav><button class="nav active" data-tab="overview">Overview</button><button class="nav" data-tab="levels">Levels</button><button class="nav" data-tab="greetings">Greetings</button><button class="nav" data-tab="moderation">Automod</button><button class="nav" data-tab="roles">Role Management</button></nav>
           <div class="panel">
           <section class="section active" id="overview">
             <div class="general-heading"><div><span class="general-eyebrow">SERVER CONTROL</span><h2>Overview</h2><p class="muted">A quick look at your server and Aegis setup.</p></div><span class="general-status"><i></i> Connected</span></div>
@@ -1091,12 +1091,17 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
               </div>
             </div>
           </div>
-          </section>\n          <section class="section" id="moderation"><h2>Auto Moderation</h2><form data-section="moderation">
+          </section>\n          <section class="section" id="moderation"><h2>Automod</h2><form data-section="moderation">
           <label class="check"><input id="am-enabled" type="checkbox" ${guildConfig.autoModeration?.enabled?'checked':''}> Enable message auto moderation</label>
           <div class="general-card" style="margin:14px 0;padding:17px">
-            <h3 style="margin:0 0 7px">Scam &amp; nuker detection</h3>
+            <h3 style="margin:0 0 7px">Scam Nuker</h3>
             <p class="muted">Turn this rule on and Aegis automatically checks messages against its built-in scam and server-abuse detection signatures. No manual word lists needed. The signature pack is maintained internally and improves with bot updates.</p>
-            <label class="check"><input id="am-scam-nuker" type="checkbox" ${guildConfig.autoModeration?.scamNuker!==false?'checked':''}> Enable scam &amp; nuker detection</label>
+            <label class="check"><input id="am-scam-nuker" type="checkbox" ${guildConfig.autoModeration?.scamNuker!==false?'checked':''}> Enable Scam Nuker</label>
+          </div>
+          <div class="general-card" style="margin:14px 0;padding:17px">
+            <h3 style="margin:0 0 7px">Hard Keywords</h3>
+            <p class="muted">Automatically blocks severe slurs and hateful language, sexually explicit messages, and suspicious phishing links. Aegis uses built-in detection; no custom word list is required.</p>
+            <label class="check"><input id="am-hard-keywords" type="checkbox" ${guildConfig.autoModeration?.hardKeywords===true?'checked':''}> Enable Hard Keywords</label>
           </div>
           <h3>Spam protection</h3><label class="check"><input id="am-pings" type="checkbox" ${guildConfig.autoModeration?.spamPing!==false?'checked':''}> Block spam pings</label>
           <label class="check"><input id="am-text" type="checkbox" ${guildConfig.autoModeration?.spamText!==false?'checked':''}> Block repeated spam text</label>
@@ -1162,7 +1167,7 @@ const guildList = `<div class="guild-grid">` + manageableGuilds.map(guild => {
           else if(section==='leveling')data={section,enabled:on('lev-enabled'),minXp:val('minxp'),maxXp:val('maxxp'),cooldown:val('cooldown'),announce:on('announce'),levelUpMessage:val('levelmsg'),levelUpChannel:val('levelchannel')};
           else if(section==='greetings')data={section,welcomeEnabled:on('wenabled'),welcomeChannel:val('wchannel'),welcomeMessage:val('wmessage'),welcomePing:on('wping'),goodbyeEnabled:on('genabled'),goodbyeChannel:val('gchannel'),goodbyeMessage:val('gmessage'),goodbyePing:on('gping')};
           else if(section==='roles')data={section,enabled:on('ar-enabled'),roleIds:Array.from(document.querySelectorAll('#autoroles input:checked')).map(x=>x.value),delay:val('ar-delay')};
-          else data={section,enabled:on('am-enabled'),scamNuker:on('am-scam-nuker'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
+          else data={section,enabled:on('am-enabled'),scamNuker:on('am-scam-nuker'),hardKeywords:on('am-hard-keywords'),spamPing:on('am-pings'),spamText:on('am-text'),logChannel:val('logchannel')};
           s.textContent='Saving…';try{const r=await fetch('/dashboard/server/'+encodeURIComponent(gid)+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Save failed');s.textContent='Saved successfully.';}catch(err){s.textContent=err.message;}}));
           </script></body></html>`);
       } catch (error) {
