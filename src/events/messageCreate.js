@@ -34,6 +34,28 @@ const SCAM_NUKER_SIGNATURES = [
   'verify your account to claim','gift inventory','limited nitro drop'
 ];
 
+// High-severity text and link checks. Patterns are intentionally broad but
+// conservative; they do not attempt to classify ordinary discussion.
+const HARD_TEXT_PATTERNS = [
+  /\\bn[\\W_]*i[\\W_]*g[\\W_]*g[\\W_]*[ae][\\W_]*r?\\b/i,
+  /\\b(?:rape|rapist|molest(?:er|ation)?|child\\s*sexual\\s*abuse)\\b/i,
+  /\\b(?:porn(?:ography)?|xxx|explicit\\s+sex(?:ual)?|sexual\\s+services)\\b/i
+];
+
+function isSuspiciousPhishingLink(content) {
+  const urls = content.match(/https?:\\/\\/[^\\s<>]+|(?:discord|nitro|gift|verify|login)[^\\s<>]*\\.(?:com|net|org|app|gg)\\/[^\\s<>]*/gi) || [];
+  return urls.some(raw => {
+    try {
+      const url = new URL(raw.startsWith('http') ? raw : 'https://' + raw);
+      const host = url.hostname.toLowerCase();
+      return host.includes('xn--') ||
+        /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) ||
+        /(?:discord|nitro|steam|roblox|epic)[-_.](?:gift|verify|login|nitro)|(?:gift|verify|login)[-_.](?:discord|nitro|steam|roblox)/i.test(host) ||
+        /(?:login|verify|claim|gift|nitro|password|token)/i.test(url.pathname + url.search) && !/(discord\\.com|discordapp\\.com|steampowered\\.com|steamcommunity\\.com|roblox\\.com|epicgames\\.com)$/i.test(host);
+    } catch { return true; }
+  });
+}
+
 export default {
   name: Events.MessageCreate,
   async execute(message, client) {
@@ -69,7 +91,11 @@ async function enforceMessageAutoModeration(message, client) {
     let matched = null;
     if (moderation.scamNuker !== false &&
         SCAM_NUKER_SIGNATURES.some(signature => content.includes(signature))) {
-      matched = 'scam / nuker';
+      matched = 'scam nuker';
+    }
+    if (!matched && moderation.hardKeywords === true &&
+        (HARD_TEXT_PATTERNS.some(pattern => pattern.test(content)) || isSuspiciousPhishingLink(content))) {
+      matched = 'hard keywords';
     }
     const key = `${message.guild.id}:${message.author.id}`;
     const now = Date.now();
