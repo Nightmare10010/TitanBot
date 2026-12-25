@@ -4,7 +4,7 @@
  * commands that fundamentally require Discord's native interaction UI.
  * Ordinary commands and subcommands should work with the configured prefix.
  */
-export const SLASH_ONLY_COMMANDS = new Set(['configwizard', 'embedbuilder', 'wipedata', 'apply']);
+export const SLASH_ONLY_COMMANDS = new Set(['configwizard', 'embedbuilder', 'apply']);
 
 // These subcommands are allowed through the prefix adapter. Commands that
 // require a native modal should be handled by their own command implementation.
