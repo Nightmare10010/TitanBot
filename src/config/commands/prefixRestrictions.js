@@ -1,11 +1,16 @@
-/** Prefix command restrictions — reserve slash-only behavior for flows that require Discord's native UI. */
-export const SLASH_ONLY_COMMANDS = new Set(['configwizard','embedbuilder','wipedata','apply']);
-export const GLOBAL_BLOCKED_SUBCOMMANDS = new Set(['dashboard','setup']);
-export const GLOBAL_BLOCKED_SUBCOMMAND_GROUPS = new Set(['config']);
+/** Prefix command restrictions.
+ *
+ * Prefix execution uses the shared message adapter. Keep this list limited to
+ * commands that fundamentally require Discord's native interaction UI.
+ * Ordinary commands and subcommands should work with the configured prefix.
+ */
+export const SLASH_ONLY_COMMANDS = new Set(['configwizard', 'embedbuilder', 'wipedata', 'apply']);
 
-// Keep only genuinely interactive setup/dashboard flows slash-only.
-// Ordinary command subcommands (including music and channel configuration)
-// are allowed through the shared prefix adapter.
+// These subcommands are allowed through the prefix adapter. Commands that
+// require a native modal should be handled by their own command implementation.
+export const GLOBAL_BLOCKED_SUBCOMMANDS = new Set();
+export const GLOBAL_BLOCKED_SUBCOMMAND_GROUPS = new Set();
+
 export const COMMAND_BLOCKED_SUBCOMMANDS = {};
 
 function collectSubcommandNames(json) {
